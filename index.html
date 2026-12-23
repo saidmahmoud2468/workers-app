@@ -13,6 +13,8 @@
       --primary: #0f766e;
       --primary-hover: #115e59;
       --danger: #b91c1c;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
       --border: #d1d5db;
     }
     * { box-sizing: border-box; }
@@ -23,7 +25,7 @@
       color: var(--text);
       padding: 16px;
     }
-    .container { max-width: 1200px; margin: 0 auto; }
+    .container { max-width: 1240px; margin: 0 auto; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -66,6 +68,26 @@
     button.secondary { background: #374151; }
     button.danger { background: var(--danger); }
     button.small { padding: 6px 10px; font-size: 12px; }
+    .badge-warn {
+      display: inline-block;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid #fcd34d;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-ok {
+      display: inline-block;
+      background: #ecfdf5;
+      color: var(--primary);
+      border: 1px solid #a7f3d0;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
     .photo-actions {
       display: flex;
       gap: 8px;
@@ -101,6 +123,7 @@
       object-fit: cover;
       border-radius: 8px;
       border: 1px solid var(--border);
+      cursor: zoom-in;
     }
     .hash-text { font-size: 11px; color: var(--muted); word-break: break-all; }
     .alert {
@@ -128,21 +151,62 @@
       height: 44px;
       object-fit: cover;
       border-radius: 6px;
-      cursor: pointer;
+      cursor: zoom-in;
       border: 1px solid var(--border);
     }
     .hidden { display: none !important; }
     .modal {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.75);
+      background: rgba(0, 0, 0, 0.85);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 16px;
       z-index: 999;
+      gap: 12px;
     }
-    .modal img { max-width: 95vw; max-height: 85vh; border-radius: 10px; }
+    .modal-bar {
+      width: min(960px, 96vw);
+      background: #111827;
+      color: #f9fafb;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .modal-title { font-size: 13px; font-weight: 700; }
+    .modal-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .modal-controls button { padding: 6px 10px; font-size: 12px; }
+    .zoom-badge { font-size: 12px; min-width: 48px; text-align: center; }
+    .modal-stage {
+      width: min(960px, 96vw);
+      height: 76vh;
+      background: #030712;
+      border: 1px solid #374151;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      user-select: none;
+    }
+    .modal-stage img {
+      max-width: 92%;
+      max-height: 92%;
+      border-radius: 8px;
+      transform-origin: center center;
+      transition: transform 0.08s ease-out;
+      cursor: grab;
+      -webkit-user-drag: none;
+    }
+    .modal-stage img.dragging { cursor: grabbing; transition: none; }
   </style>
 </head>
 <body>
@@ -179,18 +243,18 @@
       </div>
 
       <div class="card">
-        <h2 id="formTitle">إضافة عامل جديد</h2>
+        <h2 id="formTitle">إضافة عامل جديد (أو حفظ صورة فقط للإكمال لاحقاً)</h2>
         <div id="formAlert" class="alert"></div>
 
         <form id="workerForm">
           <div class="grid">
             <div>
-              <label for="workerCode">كود العامل (فريد)</label>
-              <input id="workerCode" type="text" required autocomplete="off" placeholder="مثال: W-1001" />
+              <label for="workerCode">كود العامل (فريد — يُكمل لاحقاً إن لزم)</label>
+              <input id="workerCode" type="text" autocomplete="off" placeholder="مثال: W-1001" />
             </div>
             <div>
               <label for="department">القسم</label>
-              <input id="department" list="deptList" type="text" required placeholder="مثال: الإنتاج / التعبئة / المخازن" />
+              <input id="department" list="deptList" type="text" placeholder="مثال: الإنتاج / التعبئة / المخازن" />
               <datalist id="deptList">
                 <option value="الإنتاج"></option>
                 <option value="التعبئة والتغليف"></option>
@@ -202,11 +266,11 @@
             </div>
             <div>
               <label for="workerName">الاسم الكامل</label>
-              <input id="workerName" type="text" required placeholder="الاسم الرباعي" />
+              <input id="workerName" type="text" placeholder="الاسم الرباعي" />
             </div>
             <div>
               <label for="nationalId">الرقم القومي</label>
-              <input id="nationalId" type="text" maxlength="14" required inputmode="numeric" placeholder="14 رقم" />
+              <input id="nationalId" type="text" maxlength="14" inputmode="numeric" placeholder="14 رقم" />
             </div>
             <div>
               <label for="phone">رقم الهاتف</label>
@@ -229,7 +293,7 @@
           </div>
 
           <div class="preview-box">
-            <img id="photoPreview" class="hidden" alt="معاينة البطاقة" />
+            <img id="photoPreview" class="hidden" alt="معاينة البطاقة" title="اضغط للتكبير" />
             <div>
               <div id="photoStatus" class="hash-text">لم يتم اختيار صورة بعد</div>
               <div id="photoHashText" class="hash-text"></div>
@@ -237,7 +301,7 @@
           </div>
 
           <div class="row" style="margin-top: 14px;">
-            <button id="saveBtn" type="submit">حفظ السجل</button>
+            <button id="saveBtn" type="submit">حفظ السجل / الصورة</button>
             <button id="cancelEditBtn" type="button" class="secondary hidden">إلغاء التعديل</button>
           </div>
         </form>
@@ -245,14 +309,20 @@
 
       <div class="card">
         <div class="row" style="margin-bottom: 12px;">
-          <h2 style="margin: 0;">القائمة (<span id="countText">0</span>)</h2>
-          <input id="searchInput" type="search" style="max-width: 340px;" placeholder="بحث بالكود، القسم، الاسم، أو الرقم القومي..." />
+          <h2 style="margin: 0;">
+            القائمة (<span id="countText">0</span>) — ناقص بيانات: <span id="incompleteCountText">0</span>
+          </h2>
+          <div class="row">
+            <button id="toggleIncompleteBtn" type="button" class="secondary small">عرض الناقص فقط</button>
+            <input id="searchInput" type="search" style="width: 300px; max-width: 100%;" placeholder="بحث بالكود، القسم، الاسم، أو الرقم القومي..." />
+          </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>#</th>
+                <th>الحالة</th>
                 <th>كود العامل</th>
                 <th>القسم</th>
                 <th>الاسم</th>
@@ -270,8 +340,21 @@
     </div>
   </div>
 
-  <div id="imgModal" class="modal hidden">
-    <img id="modalImg" alt="صورة البطاقة" />
+  <div id="imgModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="معاينة صورة البطاقة">
+    <div class="modal-bar">
+      <div id="modalTitle" class="modal-title">معاينة البطاقة</div>
+      <div class="modal-controls">
+        <button id="zoomInBtn" type="button" class="small" title="تكبير">+</button>
+        <span id="zoomLabel" class="zoom-badge">100%</span>
+        <button id="zoomOutBtn" type="button" class="small" title="تصغير">-</button>
+        <button id="zoomResetBtn" type="button" class="small secondary" title="إعادة ضبط">100%</button>
+        <button id="rotateBtn" type="button" class="small secondary" title="تدوير 90 درجة">تدوير 90°</button>
+        <button id="closeModalBtn" type="button" class="small danger" title="إغلاق">×</button>
+      </div>
+    </div>
+    <div id="modalStage" class="modal-stage">
+      <img id="modalImg" alt="صورة البطاقة" />
+    </div>
   </div>
 
   <script type="module">
@@ -285,13 +368,13 @@
       doc, onSnapshot, query, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const firebaseConfig = { apiKey: "AIzaSyDP8ZVn5WS_jiewwIYA2FC-2dsJpv20PuA",
-  authDomain: "workers-registry.firebaseapp.com",
-  projectId: "workers-registry",
-  storageBucket: "workers-registry.firebasestorage.app",
-  messagingSenderId: "604307241532",
-  appId: "1:604307241532:web:b68bc5ec835f6666302139"
-      
+    const firebaseConfig = {
+      apiKey: "AIzaSyDP8ZVn5MS_jiewwIYA2FC-2dsJpv28PuA",
+      authDomain: "workers-registry.firebaseapp.com",
+      projectId: "workers-registry",
+      storageBucket: "workers-registry.firebasestorage.app",
+      messagingSenderId: "684307241532",
+      appId: "1:684307241532:web:b68bc5ec835f6666302139"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -304,8 +387,109 @@
     let currentPhotoDataUrl = "";
     let currentPhotoHash = "";
     let unsubscribeSnapshot = null;
+    let onlyIncomplete = false;
+
+    // حالة تكبير وتدوير وتحريك الصورة في النافذة
+    let zoomScale = 1;
+    let rotationDeg = 0;
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
 
     const el = (id) => document.getElementById(id);
+
+    function applyModalTransform() {
+      const img = el("modalImg");
+      img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale}) rotate(${rotationDeg}deg)`;
+      el("zoomLabel").textContent = `${Math.round(zoomScale * 100)}%`;
+    }
+
+    function resetModalTransform() {
+      zoomScale = 1;
+      rotationDeg = 0;
+      panX = 0;
+      panY = 0;
+      applyModalTransform();
+    }
+
+    function openImageModal(src, titleText = "معاينة البطاقة") {
+      if (!src) return;
+      el("modalImg").src = src;
+      el("modalTitle").textContent = titleText;
+      resetModalTransform();
+      el("imgModal").classList.remove("hidden");
+    }
+
+    function closeImageModal() {
+      el("imgModal").classList.add("hidden");
+      isDragging = false;
+      el("modalImg").classList.remove("dragging");
+    }
+
+    function setZoom(nextScale) {
+      zoomScale = Math.min(3, Math.max(1, Number(nextScale.toFixed(2))));
+      if (zoomScale === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      applyModalTransform();
+    }
+
+    el("zoomInBtn").addEventListener("click", () => setZoom(zoomScale + 0.25));
+    el("zoomOutBtn").addEventListener("click", () => setZoom(zoomScale - 0.25));
+    el("zoomResetBtn").addEventListener("click", resetModalTransform);
+    el("rotateBtn").addEventListener("click", () => {
+      rotationDeg = (rotationDeg + 90) % 360;
+      applyModalTransform();
+    });
+    el("closeModalBtn").addEventListener("click", closeImageModal);
+
+    el("imgModal").addEventListener("click", (e) => {
+      if (e.target === el("imgModal")) closeImageModal();
+    });
+
+    el("modalStage").addEventListener("wheel", (e) => {
+      e.preventDefault();
+      setZoom(zoomScale + (e.deltaY < 0 ? 0.2 : -0.2));
+    }, { passive: false });
+
+    el("modalImg").addEventListener("mousedown", (e) => {
+      if (zoomScale <= 1) return;
+      isDragging = true;
+      dragStartX = e.clientX - panX;
+      dragStartY = e.clientY - panY;
+      el("modalImg").classList.add("dragging");
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging) return;
+      panX = e.clientX - dragStartX;
+      panY = e.clientY - dragStartY;
+      applyModalTransform();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!isDragging) return;
+      isDragging = false;
+      el("modalImg").classList.remove("dragging");
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (el("imgModal").classList.contains("hidden")) return;
+      if (e.key === "Escape") closeImageModal();
+      if (e.key === "+" || e.key === "=") setZoom(zoomScale + 0.25);
+      if (e.key === "-") setZoom(zoomScale - 0.25);
+      if (e.key === "0") resetModalTransform();
+    });
+
+    el("photoPreview").addEventListener("click", () => {
+      if (!currentPhotoDataUrl) return;
+      const code = normalizeCode(el("workerCode").value) || "بدون كود";
+      const name = (el("workerName").value || "").trim() || "مسودة";
+      openImageModal(currentPhotoDataUrl, `معاينة البطاقة — ${code} | ${name}`);
+    });
 
     function showAlert(targetId, msg, type = "error") {
       const box = el(targetId);
@@ -321,6 +505,15 @@
 
     function normalizeCode(val) {
       return (val || "").trim().toUpperCase();
+    }
+
+    function isRecordIncomplete(w) {
+      return !(
+        normalizeCode(w.workerCode) &&
+        (w.department || "").trim() &&
+        (w.name || "").trim() &&
+        (w.nationalId || "").trim()
+      );
     }
 
     async function computeSha256FromFile(file) {
@@ -376,7 +569,7 @@
         currentPhotoDataUrl = dataUrl;
         el("photoPreview").src = dataUrl;
         el("photoPreview").classList.remove("hidden");
-        el("photoStatus").textContent = `تم التحميل من ${sourceLabel}: ${file.name}`;
+        el("photoStatus").textContent = `تم التحميل من ${sourceLabel}: ${file.name} — يمكنك الحفظ الآن وإكمال البيانات لاحقاً`;
         el("photoHashText").textContent = `SHA-256: ${hash}`;
       } catch (err) {
         showAlert("formAlert", "تعذر قراءة الصورة المختارة، جرّب صورة أخرى.");
@@ -404,8 +597,8 @@
 
     function resetForm() {
       editingId = null;
-      el("formTitle").textContent = "إضافة عامل جديد";
-      el("saveBtn").textContent = "حفظ السجل";
+      el("formTitle").textContent = "إضافة عامل جديد (أو حفظ صورة فقط للإكمال لاحقاً)";
+      el("saveBtn").textContent = "حفظ السجل / الصورة";
       el("cancelEditBtn").classList.add("hidden");
       el("workerForm").reset();
       el("clearPhotoBtn").click();
@@ -443,8 +636,17 @@
         imageHash: currentPhotoHash
       };
 
-      if (!record.workerCode || !record.department || !record.name || !record.nationalId) {
-        showAlert("formAlert", "يرجى استكمال كود العامل والقسم والاسم والرقم القومي.");
+      const hasAnyData =
+        record.workerCode ||
+        record.department ||
+        record.name ||
+        record.nationalId ||
+        record.phone ||
+        record.notes ||
+        record.photoDataUrl;
+
+      if (!hasAnyData) {
+        showAlert("formAlert", "ارفع صورة البطاقة أو أدخل بيانات العامل أولاً.");
         return;
       }
 
@@ -460,20 +662,36 @@
         return;
       }
 
+      const incomplete = isRecordIncomplete(record);
+
       try {
         if (editingId) {
           await updateDoc(doc(db, "workers", editingId), {
             ...record,
+            needsCompletion: incomplete,
             updatedAt: serverTimestamp()
           });
-          showAlert("formAlert", "تم تحديث بيانات العامل بنجاح.", "success");
+          showAlert(
+            "formAlert",
+            incomplete
+              ? "تم تحديث الصورة/المسودة، وما زال السجل بحاجة لإكمال باقي البيانات."
+              : "تم تحديث بيانات العامل بنجاح.",
+            "success"
+          );
         } else {
           await addDoc(workersCol, {
             ...record,
+            needsCompletion: incomplete,
             createdAt: serverTimestamp(),
             createdBy: auth.currentUser?.email || ""
           });
-          showAlert("formAlert", "تم حفظ العامل بنجاح.", "success");
+          showAlert(
+            "formAlert",
+            incomplete
+              ? "تم حفظ الصورة في التطبيق بنجاح، يمكنك إكمال باقي البيانات من الكمبيوتر عبر زر تعديل."
+              : "تم حفظ العامل بنجاح.",
+            "success"
+          );
         }
         resetForm();
       } catch (err) {
@@ -482,8 +700,12 @@
     });
 
     function renderTable() {
+      const incompleteTotal = workers.filter(isRecordIncomplete).length;
+      el("incompleteCountText").textContent = incompleteTotal;
+
       const q = (el("searchInput").value || "").trim().toLowerCase();
       const filtered = workers.filter((w) => {
+        if (onlyIncomplete && !isRecordIncomplete(w)) return false;
         const code = (w.workerCode || "").toLowerCase();
         const dept = (w.department || "").toLowerCase();
         const name = (w.name || "").toLowerCase();
@@ -496,32 +718,40 @@
       tbody.innerHTML = "";
 
       filtered.forEach((w, idx) => {
+        const incomplete = isRecordIncomplete(w);
+        const statusHtml = incomplete
+          ? `<span class="badge-warn">ناقص بيانات</span>`
+          : `<span class="badge-ok">مكتمل</span>`;
+
         const tr = document.createElement("tr");
         const imgHtml = w.photoDataUrl
-          ? `<img src="${w.photoDataUrl}" alt="بطاقة" data-full="${w.photoDataUrl}" />`
+          ? `<img src="${w.photoDataUrl}" alt="بطاقة" data-id="${w.id}" title="اضغط للتكبير" />`
           : "-";
 
         tr.innerHTML = `
           <td>${idx + 1}</td>
-          <td><strong>${w.workerCode || ""}</strong></td>
-          <td>${w.department || ""}</td>
-          <td>${w.name || ""}</td>
-          <td>${w.nationalId || ""}</td>
-          <td>${w.phone || ""}</td>
+          <td>${statusHtml}</td>
+          <td><strong>${w.workerCode || "-"}</strong></td>
+          <td>${w.department || "-"}</td>
+          <td>${w.name || "-"}</td>
+          <td>${w.nationalId || "-"}</td>
+          <td>${w.phone || "-"}</td>
           <td>${imgHtml}</td>
-          <td>${w.notes || ""}</td>
+          <td>${w.notes || "-"}</td>
           <td>
-            <button type="button" class="small secondary edit-btn" data-id="${w.id}">تعديل</button>
+            <button type="button" class="small secondary edit-btn" data-id="${w.id}">${incomplete ? "إكمال" : "تعديل"}</button>
             <button type="button" class="small danger del-btn" data-id="${w.id}">حذف</button>
           </td>
         `;
         tbody.appendChild(tr);
       });
 
-      tbody.querySelectorAll("img[data-full]").forEach((img) => {
+      tbody.querySelectorAll("img[data-id]").forEach((img) => {
         img.addEventListener("click", () => {
-          el("modalImg").src = img.dataset.full;
-          el("imgModal").classList.remove("hidden");
+          const w = workers.find((item) => item.id === img.dataset.id);
+          if (!w || !w.photoDataUrl) return;
+          const title = `بطاقة: ${w.workerCode || "بدون كود"} — ${w.name || "مسودة"}`;
+          openImageModal(w.photoDataUrl, title);
         });
       });
 
@@ -530,7 +760,7 @@
           const w = workers.find((item) => item.id === btn.dataset.id);
           if (!w) return;
           editingId = w.id;
-          el("formTitle").textContent = `تعديل بيانات: ${w.name || ""}`;
+          el("formTitle").textContent = `إكمال / تعديل بيانات: ${w.name || w.workerCode || "سجل بدون بيانات"}`;
           el("saveBtn").textContent = "حفظ التعديل";
           el("cancelEditBtn").classList.remove("hidden");
           el("workerCode").value = w.workerCode || "";
@@ -544,7 +774,7 @@
           if (currentPhotoDataUrl) {
             el("photoPreview").src = currentPhotoDataUrl;
             el("photoPreview").classList.remove("hidden");
-            el("photoStatus").textContent = "صورة محفوظة مسبقاً";
+            el("photoStatus").textContent = "صورة محفوظة مسبقاً (اضغط عليها للتكبير)";
             el("photoHashText").textContent = currentPhotoHash ? `SHA-256: ${currentPhotoHash}` : "";
           } else {
             el("clearPhotoBtn").click();
@@ -565,12 +795,18 @@
       });
     }
 
+    el("toggleIncompleteBtn").addEventListener("click", () => {
+      onlyIncomplete = !onlyIncomplete;
+      el("toggleIncompleteBtn").textContent = onlyIncomplete ? "عرض الكل" : "عرض الناقص فقط";
+      renderTable();
+    });
+
     el("searchInput").addEventListener("input", renderTable);
-    el("imgModal").addEventListener("click", () => el("imgModal").classList.add("hidden"));
 
     el("exportCsvBtn").addEventListener("click", () => {
-      const headers = ["كود العامل", "القسم", "الاسم", "الرقم القومي", "الهاتف", "ملاحظات", "SHA-256"];
+      const headers = ["الحالة", "كود العامل", "القسم", "الاسم", "الرقم القومي", "الهاتف", "ملاحظات", "SHA-256"];
       const rows = workers.map((w) => [
+        isRecordIncomplete(w) ? "ناقص بيانات" : "مكتمل",
         w.workerCode || "",
         w.department || "",
         w.name || "",
@@ -635,7 +871,3 @@
   </script>
 </body>
 </html>
-
-      
-   
-

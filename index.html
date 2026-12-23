@@ -25,7 +25,7 @@
       color: var(--text);
       padding: 16px;
     }
-    .container { max-width: 1240px; margin: 0 auto; }
+    .container { max-width: 1320px; margin: 0 auto; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -42,9 +42,20 @@
       flex-wrap: wrap;
       gap: 10px;
     }
+    .filters-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .filters-bar select,
+    .filters-bar input[type="search"] {
+      width: auto;
+      min-width: 155px;
+    }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 12px;
     }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
@@ -249,20 +260,25 @@
         <form id="workerForm">
           <div class="grid">
             <div>
-              <label for="workerCode">كود العامل (فريد — يُكمل لاحقاً إن لزم)</label>
+              <label for="serialNumber">رقم التسلسل</label>
+              <input id="serialNumber" type="text" autocomplete="off" placeholder="مثال: 101" />
+            </div>
+            <div>
+              <label for="workerCode">كود العامل</label>
               <input id="workerCode" type="text" autocomplete="off" placeholder="مثال: W-1001" />
             </div>
             <div>
               <label for="department">القسم</label>
-              <input id="department" list="deptList" type="text" placeholder="مثال: الإنتاج / التعبئة / المخازن" />
-              <datalist id="deptList">
-                <option value="الإنتاج"></option>
-                <option value="التعبئة والتغليف"></option>
-                <option value="المخازن"></option>
-                <option value="الجودة"></option>
-                <option value="الحركة والنقل"></option>
-                <option value="الصيانة"></option>
-              </datalist>
+              <input id="department" list="deptList" type="text" placeholder="اكتب أو اختر القسم" />
+              <datalist id="deptList"></datalist>
+            </div>
+            <div>
+              <label for="shift">الوردية</label>
+              <select id="shift">
+                <option value="">-- اختر الوردية --</option>
+                <option value="صباحي">صباحي</option>
+                <option value="ليلي">ليلي</option>
+              </select>
             </div>
             <div>
               <label for="workerName">الاسم الكامل</label>
@@ -312,9 +328,22 @@
           <h2 style="margin: 0;">
             القائمة (<span id="countText">0</span>) — ناقص بيانات: <span id="incompleteCountText">0</span>
           </h2>
-          <div class="row">
+          <div class="filters-bar">
+            <select id="deptFilter" aria-label="فلتر القسم">
+              <option value="">كل الأقسام</option>
+            </select>
+            <select id="shiftFilter" aria-label="فلتر الوردية">
+              <option value="">كل الورديات</option>
+              <option value="صباحي">صباحي</option>
+              <option value="ليلي">ليلي</option>
+            </select>
+            <select id="codeSort" aria-label="ترتيب الكود">
+              <option value="newest">الترتيب: الأحدث</option>
+              <option value="code_asc">الكود: تصاعدي</option>
+              <option value="code_desc">الكود: تنازلي</option>
+            </select>
             <button id="toggleIncompleteBtn" type="button" class="secondary small">عرض الناقص فقط</button>
-            <input id="searchInput" type="search" style="width: 300px; max-width: 100%;" placeholder="بحث بالكود، القسم، الاسم، أو الرقم القومي..." />
+            <input id="searchInput" type="search" style="width: 240px; max-width: 100%;" placeholder="بحث بالتسلسل، الكود، القسم، الاسم، الرقم القومي..." />
           </div>
         </div>
         <div class="table-wrap">
@@ -323,8 +352,10 @@
               <tr>
                 <th>#</th>
                 <th>الحالة</th>
+                <th>رقم التسلسل</th>
                 <th>كود العامل</th>
                 <th>القسم</th>
+                <th>الوردية</th>
                 <th>الاسم</th>
                 <th>الرقم القومي</th>
                 <th>الهاتف</th>
@@ -368,19 +399,28 @@
       doc, onSnapshot, query, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const firebaseConfig = { apiKey: "AIzaSyDP8ZVn5WS_jiewwIYA2FC-2dsJpv20PuA",
-  authDomain: "workers-registry.firebaseapp.com",
-  projectId: "workers-registry",
-  storageBucket: "workers-registry.firebasestorage.app",
-  messagingSenderId: "604307241532",
-  appId: "1:604307241532:web:b68bc5ec835f6666302139"
-     
+    const firebaseConfig = {
+      apiKey: "AIzaSyDP8ZVn5MS_jiewwIYA2FC-2dsJpv28PuA",
+      authDomain: "workers-registry.firebaseapp.com",
+      projectId: "workers-registry",
+      storageBucket: "workers-registry.firebasestorage.app",
+      messagingSenderId: "684307241532",
+      appId: "1:684307241532:web:b68bc5ec835f6666302139"
     };
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
     const workersCol = collection(db, "workers");
+
+    const baseDepartments = [
+      "الإنتاج",
+      "التعبئة والتغليف",
+      "المخازن",
+      "الجودة",
+      "الحركة والنقل",
+      "الصيانة"
+    ];
 
     let workers = [];
     let editingId = null;
@@ -516,6 +556,47 @@
       );
     }
 
+    function syncDepartmentOptions() {
+      const registeredDepts = workers
+        .map((w) => (w.department || "").trim())
+        .filter(Boolean);
+
+      const allDatalistDepts = Array.from(new Set([...baseDepartments, ...registeredDepts]))
+        .sort((a, b) => a.localeCompare(b, "ar"));
+
+      const datalist = el("deptList");
+      datalist.innerHTML = "";
+      allDatalistDepts.forEach((dept) => {
+        const opt = document.createElement("option");
+        opt.value = dept;
+        datalist.appendChild(opt);
+      });
+
+      const uniqueRegistered = Array.from(new Set(registeredDepts))
+        .sort((a, b) => a.localeCompare(b, "ar"));
+
+      const deptFilter = el("deptFilter");
+      const currentValue = deptFilter.value;
+      deptFilter.innerHTML = "";
+      const allOpt = document.createElement("option");
+      allOpt.value = "";
+      allOpt.textContent = "كل الأقسام";
+      deptFilter.appendChild(allOpt);
+
+      uniqueRegistered.forEach((dept) => {
+        const opt = document.createElement("option");
+        opt.value = dept;
+        opt.textContent = dept;
+        deptFilter.appendChild(opt);
+      });
+
+      if (uniqueRegistered.includes(currentValue)) {
+        deptFilter.value = currentValue;
+      } else {
+        deptFilter.value = "";
+      }
+    }
+
     async function computeSha256FromFile(file) {
       const buffer = await file.arrayBuffer();
       const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
@@ -626,8 +707,10 @@
       hideAlert("formAlert");
 
       const record = {
+        serialNumber: (el("serialNumber").value || "").trim(),
         workerCode: normalizeCode(el("workerCode").value),
         department: (el("department").value || "").trim(),
+        shift: (el("shift").value || "").trim(),
         name: (el("workerName").value || "").trim(),
         nationalId: (el("nationalId").value || "").trim(),
         phone: (el("phone").value || "").trim(),
@@ -637,8 +720,10 @@
       };
 
       const hasAnyData =
+        record.serialNumber ||
         record.workerCode ||
         record.department ||
+        record.shift ||
         record.name ||
         record.nationalId ||
         record.phone ||
@@ -704,14 +789,43 @@
       el("incompleteCountText").textContent = incompleteTotal;
 
       const q = (el("searchInput").value || "").trim().toLowerCase();
-      const filtered = workers.filter((w) => {
+      const selectedDept = el("deptFilter").value;
+      const selectedShift = el("shiftFilter").value;
+      const sortMode = el("codeSort").value;
+
+      let filtered = workers.filter((w) => {
         if (onlyIncomplete && !isRecordIncomplete(w)) return false;
+        if (selectedDept && (w.department || "").trim() !== selectedDept) return false;
+        if (selectedShift && (w.shift || "").trim() !== selectedShift) return false;
+
+        const serial = (w.serialNumber || "").toLowerCase();
         const code = (w.workerCode || "").toLowerCase();
         const dept = (w.department || "").toLowerCase();
+        const shift = (w.shift || "").toLowerCase();
         const name = (w.name || "").toLowerCase();
         const nid = (w.nationalId || "").toLowerCase();
-        return !q || code.includes(q) || dept.includes(q) || name.includes(q) || nid.includes(q);
+        return (
+          !q ||
+          serial.includes(q) ||
+          code.includes(q) ||
+          dept.includes(q) ||
+          shift.includes(q) ||
+          name.includes(q) ||
+          nid.includes(q)
+        );
       });
+
+      if (sortMode === "code_asc" || sortMode === "code_desc") {
+        filtered = [...filtered].sort((a, b) => {
+          const ca = normalizeCode(a.workerCode);
+          const cb = normalizeCode(b.workerCode);
+          if (!ca && !cb) return 0;
+          if (!ca) return 1;
+          if (!cb) return -1;
+          const cmp = ca.localeCompare(cb, undefined, { numeric: true, sensitivity: "base" });
+          return sortMode === "code_asc" ? cmp : -cmp;
+        });
+      }
 
       el("countText").textContent = filtered.length;
       const tbody = el("workersTbody");
@@ -731,8 +845,10 @@
         tr.innerHTML = `
           <td>${idx + 1}</td>
           <td>${statusHtml}</td>
+          <td>${w.serialNumber || "-"}</td>
           <td><strong>${w.workerCode || "-"}</strong></td>
           <td>${w.department || "-"}</td>
+          <td>${w.shift || "-"}</td>
           <td>${w.name || "-"}</td>
           <td>${w.nationalId || "-"}</td>
           <td>${w.phone || "-"}</td>
@@ -763,8 +879,10 @@
           el("formTitle").textContent = `إكمال / تعديل بيانات: ${w.name || w.workerCode || "سجل بدون بيانات"}`;
           el("saveBtn").textContent = "حفظ التعديل";
           el("cancelEditBtn").classList.remove("hidden");
+          el("serialNumber").value = w.serialNumber || "";
           el("workerCode").value = w.workerCode || "";
           el("department").value = w.department || "";
+          el("shift").value = w.shift || "";
           el("workerName").value = w.name || "";
           el("nationalId").value = w.nationalId || "";
           el("phone").value = w.phone || "";
@@ -801,14 +919,19 @@
       renderTable();
     });
 
+    el("deptFilter").addEventListener("change", renderTable);
+    el("shiftFilter").addEventListener("change", renderTable);
+    el("codeSort").addEventListener("change", renderTable);
     el("searchInput").addEventListener("input", renderTable);
 
     el("exportCsvBtn").addEventListener("click", () => {
-      const headers = ["الحالة", "كود العامل", "القسم", "الاسم", "الرقم القومي", "الهاتف", "ملاحظات", "SHA-256"];
+      const headers = ["الحالة", "رقم التسلسل", "كود العامل", "القسم", "الوردية", "الاسم", "الرقم القومي", "الهاتف", "ملاحظات", "SHA-256"];
       const rows = workers.map((w) => [
         isRecordIncomplete(w) ? "ناقص بيانات" : "مكتمل",
+        w.serialNumber || "",
         w.workerCode || "",
         w.department || "",
+        w.shift || "",
         w.name || "",
         w.nationalId || "",
         w.phone || "",
@@ -861,6 +984,7 @@
         const q = query(workersCol, orderBy("createdAt", "desc"));
         unsubscribeSnapshot = onSnapshot(q, (snap) => {
           workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          syncDepartmentOptions();
           renderTable();
         });
       } else {

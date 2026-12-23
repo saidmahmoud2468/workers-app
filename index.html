@@ -21,184 +21,246 @@
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
+      padding: 16px;
     }
-    header {
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-    h1 { margin: 0; font-size: 1.1rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button, input, select {
-      font: inherit;
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-    }
-    button {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    button:hover { background: var(--primary-hover); }
-    button.secondary { background: #e5e7eb; color: #111827; }
-    button.danger { background: var(--danger); }
-    .container { max-width: 1280px; margin: 16px auto; padding: 0 12px; }
+    .container { max-width: 1200px; margin: 0 auto; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 16px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
-    .auth-box { max-width: 420px; margin: 48px auto; }
-    .grid-form {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px;
-    }
-    label { display: flex; flex-direction: column; gap: 5px; font-size: 0.9rem; font-weight: 600; }
-    .msg {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 0.92rem;
-      display: none;
-    }
-    .msg.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-    .msg.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-    .toolbar {
+    h1, h2 { margin: 0 0 12px; }
+    .row {
       display: flex;
+      justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
     }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    input, select, button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      font-family: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      width: auto;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #374151; }
+    button.danger { background: var(--danger); }
+    button.small { padding: 6px 10px; font-size: 12px; }
+    .photo-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .photo-actions label.btn-upload {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #0369a1;
+      color: #fff;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      margin: 0;
+    }
+    .photo-actions label.btn-cam {
+      background: #1f2937;
+    }
+    input[type="file"] { display: none; }
+    .preview-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .preview-box img {
+      width: 110px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .hash-text { font-size: 11px; color: var(--muted); word-break: break-all; }
+    .alert {
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      display: none;
+    }
+    .alert.show { display: block; }
+    .alert.error { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
+    .alert.success { background: #ecfdf5; color: var(--primary); border: 1px solid #a7f3d0; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td {
       border-bottom: 1px solid var(--border);
-      padding: 8px 10px;
+      padding: 9px 8px;
       text-align: right;
-      white-space: nowrap;
       vertical-align: middle;
+      white-space: nowrap;
     }
     th { background: #f9fafb; font-weight: 700; }
-    .thumb {
-      width: 64px;
-      height: 42px;
+    td img {
+      width: 68px;
+      height: 44px;
       object-fit: cover;
       border-radius: 6px;
       cursor: pointer;
       border: 1px solid var(--border);
     }
+    .hidden { display: none !important; }
     .modal {
       position: fixed;
       inset: 0;
       background: rgba(0,0,0,0.75);
-      display: none;
+      display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 50;
+      z-index: 999;
     }
-    .modal.open { display: flex; }
-    .modal img { max-width: 95vw; max-height: 88vh; border-radius: 10px; background: #fff; }
-    .hidden { display: none !important; }
-    @media (max-width: 768px) {
-      .desktop-only-hint { display: none; }
-      .table-wrap { display: none; }
-    }
+    .modal img { max-width: 95vw; max-height: 85vh; border-radius: 10px; }
   </style>
 </head>
 <body>
-  <header id="appHeader" class="hidden">
-    <div>
-      <h1>سجل العمالة المؤقتة</h1>
-      <small id="userEmail" style="color: var(--muted);"></small>
-    </div>
-    <div class="actions">
-      <button type="button" class="secondary" id="toggleFormBtn">إظهار / إخفاء النموذج</button>
-      <button type="button" class="secondary" id="exportCsvBtn">تصدير CSV</button>
-      <button type="button" class="danger" id="logoutBtn">خروج</button>
-    </div>
-  </header>
-
   <div class="container">
-    <!-- شاشة تسجيل الدخول / إنشاء حساب -->
-    <div id="authSection" class="card auth-box">
-      <h2 style="margin-top:0;">تسجيل الدخول للتطبيق</h2>
-      <p style="color:var(--muted); font-size:0.9rem;">
-        استخدم نفس البريد وكلمة المرور على موبايل العمل وكمبيوتر العمل.
-      </p>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <label>البريد الإلكتروني
-          <input type="email" id="emailInput" autocomplete="email" required />
-        </label>
-        <label>كلمة المرور (6 أحرف فأكثر)
-          <input type="password" id="passwordInput" autocomplete="current-password" required />
-        </label>
-        <button type="button" id="loginBtn">دخول</button>
-        <button type="button" class="secondary" id="registerBtn">إنشاء حساب جديد</button>
+    <div id="authSection" class="card" style="max-width: 440px; margin: 40px auto;">
+      <h2>تسجيل الدخول — سجل العمالة</h2>
+      <div id="authAlert" class="alert error"></div>
+      <div class="grid" style="grid-template-columns: 1fr;">
+        <div>
+          <label for="emailInput">البريد الإلكتروني</label>
+          <input id="emailInput" type="email" autocomplete="username" />
+        </div>
+        <div>
+          <label for="passwordInput">كلمة المرور</label>
+          <input id="passwordInput" type="password" autocomplete="current-password" />
+        </div>
+        <div class="row">
+          <button id="loginBtn" type="button">دخول</button>
+          <button id="signupBtn" type="button" class="secondary">إنشاء حساب جديد</button>
+        </div>
       </div>
-      <div id="authMsg" class="msg"></div>
     </div>
 
-    <!-- واجهة التطبيق الرئيسية -->
-    <div id="mainSection" class="hidden">
-      <div id="formCard" class="card">
-        <h2 style="margin:0 0 12px; font-size:1rem;">إدخال عامل جديد</h2>
-        <form id="workerForm" class="grid-form">
-          <label>الاسم الثلاثي / الرباعي
-            <input type="text" id="nameInput" required />
-          </label>
-          <label>الرقم القومي (14 رقم)
-            <input type="text" id="nidInput" inputmode="numeric" maxlength="14" pattern="\d{14}" required />
-          </label>
-          <label>الموبايل / ملاحظة
-            <input type="text" id="notesInput" placeholder="وردية / بوابة / هاتف" />
-          </label>
-          <label>صورة البطاقة (كاميرا أو ملف)
-            <input type="file" id="photoInput" accept="image/*" capture="environment" required />
-          </label>
-          <div style="display:flex; align-items:flex-end;">
-            <button type="submit" id="saveBtn" style="width:100%;">حفظ السجل</button>
-          </div>
-        </form>
-        <div id="formMsg" class="msg"></div>
+    <div id="appSection" class="hidden">
+      <div class="card row">
+        <div>
+          <h1>سجل العمالة المؤقتة</h1>
+          <div id="userInfo" class="hash-text"></div>
+        </div>
+        <div class="row">
+          <button id="exportCsvBtn" type="button" class="secondary">تصدير CSV</button>
+          <button id="logoutBtn" type="button" class="danger">خروج</button>
+        </div>
       </div>
 
       <div class="card">
-        <div class="toolbar">
-          <div>
-            <strong>إجمالي السجلات: <span id="countSpan">0</span></strong>
-            <span class="desktop-only-hint" style="color:var(--muted); margin-right:8px;">(اضغط على الصورة لتكبيرها)</span>
+        <h2 id="formTitle">إضافة عامل جديد</h2>
+        <div id="formAlert" class="alert"></div>
+
+        <form id="workerForm">
+          <div class="grid">
+            <div>
+              <label for="workerCode">كود العامل (فريد)</label>
+              <input id="workerCode" type="text" required autocomplete="off" placeholder="مثال: W-1001" />
+            </div>
+            <div>
+              <label for="department">القسم</label>
+              <input id="department" list="deptList" type="text" required placeholder="مثال: الإنتاج / التعبئة / المخازن" />
+              <datalist id="deptList">
+                <option value="الإنتاج"></option>
+                <option value="التعبئة والتغليف"></option>
+                <option value="المخازن"></option>
+                <option value="الجودة"></option>
+                <option value="الحركة والنقل"></option>
+                <option value="الصيانة"></option>
+              </datalist>
+            </div>
+            <div>
+              <label for="workerName">الاسم الكامل</label>
+              <input id="workerName" type="text" required placeholder="الاسم الرباعي" />
+            </div>
+            <div>
+              <label for="nationalId">الرقم القومي</label>
+              <input id="nationalId" type="text" maxlength="14" required inputmode="numeric" placeholder="14 رقم" />
+            </div>
+            <div>
+              <label for="phone">رقم الهاتف</label>
+              <input id="phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" />
+            </div>
+            <div>
+              <label for="notes">ملاحظات</label>
+              <input id="notes" type="text" placeholder="اختياري" />
+            </div>
           </div>
-          <input type="search" id="searchInput" placeholder="بحث بالاسم أو الرقم القومي..." style="min-width:240px;" />
+
+          <div class="photo-actions">
+            <label class="btn-upload" for="galleryInput">اختيار صورة من الاستوديو</label>
+            <input id="galleryInput" type="file" accept="image/*" />
+
+            <label class="btn-upload btn-cam" for="cameraInput">تصوير البطاقة بالكاميرا</label>
+            <input id="cameraInput" type="file" accept="image/*" capture="environment" />
+
+            <button id="clearPhotoBtn" type="button" class="secondary small">إزالة الصورة</button>
+          </div>
+
+          <div class="preview-box">
+            <img id="photoPreview" class="hidden" alt="معاينة البطاقة" />
+            <div>
+              <div id="photoStatus" class="hash-text">لم يتم اختيار صورة بعد</div>
+              <div id="photoHashText" class="hash-text"></div>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top: 14px;">
+            <button id="saveBtn" type="submit">حفظ السجل</button>
+            <button id="cancelEditBtn" type="button" class="secondary hidden">إلغاء التعديل</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom: 12px;">
+          <h2 style="margin: 0;">القائمة (<span id="countText">0</span>)</h2>
+          <input id="searchInput" type="search" style="max-width: 340px;" placeholder="بحث بالكود، القسم، الاسم، أو الرقم القومي..." />
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>#</th>
+                <th>كود العامل</th>
+                <th>القسم</th>
                 <th>الاسم</th>
                 <th>الرقم القومي</th>
+                <th>الهاتف</th>
+                <th>البطاقة</th>
                 <th>ملاحظات</th>
-                <th>الصورة</th>
-                <th>بصمة SHA-256</th>
-                <th>تاريخ الإضافة</th>
-                <th>إجراء</th>
+                <th>إجراءات</th>
               </tr>
             </thead>
             <tbody id="workersTbody"></tbody>
@@ -208,8 +270,7 @@
     </div>
   </div>
 
-  <!-- نافذة تكبير الصورة -->
-  <div id="imgModal" class="modal">
+  <div id="imgModal" class="modal hidden">
     <img id="modalImg" alt="صورة البطاقة" />
   </div>
 
@@ -220,17 +281,17 @@
       createUserWithEmailAndPassword, signOut
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getFirestore, collection, doc, setDoc, deleteDoc,
-      query, orderBy, onSnapshot, serverTimestamp
+      getFirestore, collection, addDoc, updateDoc, deleteDoc,
+      doc, onSnapshot, query, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "AIzaSyDP8ZVn5WS_jiewwIYA2FC-2dsJpv20PuA",
+      apiKey: "AIzaSyDP8ZVn5MS_jiewwIYA2FC-2dsJpv28PuA",
       authDomain: "workers-registry.firebaseapp.com",
       projectId: "workers-registry",
       storageBucket: "workers-registry.firebasestorage.app",
-      messagingSenderId: "604307241532",
-      appId: "1:604307241532:web:b68bc5ec835f6666302139"
+      messagingSenderId: "684307241532",
+      appId: "1:684307241532:web:b68bc5ec835f6666302139"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -238,189 +299,343 @@
     const db = getFirestore(app);
     const workersCol = collection(db, "workers");
 
-    let allWorkers = [];
+    let workers = [];
+    let editingId = null;
+    let currentPhotoDataUrl = "";
+    let currentPhotoHash = "";
     let unsubscribeSnapshot = null;
 
     const el = (id) => document.getElementById(id);
-    const showMsg = (target, text, isErr = false) => {
-      target.textContent = text;
-      target.className = `msg ${isErr ? "err" : "ok"}`;
-    };
 
-    // ضغط الصورة بحد أقصى 700px وإرجاع DataURL + بصمة SHA-256
-    async function compressAndHash(file) {
-      const bitmap = await createImageBitmap(file);
-      const maxW = 700;
-      const scale = Math.min(1, maxW / bitmap.width);
-      const w = Math.round(bitmap.width * scale);
-      const h = Math.round(bitmap.height * scale);
-
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(bitmap, 0, 0, w, h);
-
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
-      const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.72));
-      const buf = await blob.arrayBuffer();
-      const hashBuf = await crypto.subtle.digest("SHA-256", buf);
-      const hashHex = Array.from(new Uint8Array(hashBuf))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-
-      return { dataUrl, hashHex };
+    function showAlert(targetId, msg, type = "error") {
+      const box = el(targetId);
+      box.textContent = msg;
+      box.className = `alert show ${type}`;
     }
 
+    function hideAlert(targetId) {
+      const box = el(targetId);
+      box.className = "alert";
+      box.textContent = "";
+    }
+
+    function normalizeCode(val) {
+      return (val || "").trim().toUpperCase();
+    }
+
+    async function computeSha256FromFile(file) {
+      const buffer = await file.arrayBuffer();
+      const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+
+    function compressImageToDataUrl(file, maxWidth = 900, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFileSelection(file, sourceLabel) {
+      if (!file) return;
+      hideAlert("formAlert");
+      try {
+        const [hash, dataUrl] = await Promise.all([
+          computeSha256FromFile(file),
+          compressImageToDataUrl(file)
+        ]);
+
+        const dupByHash = workers.find(
+          (w) => w.id !== editingId && w.imageHash && w.imageHash === hash
+        );
+        if (dupByHash) {
+          showAlert(
+            "formAlert",
+            `تحذير: هذه الصورة مطابقة لسجل موجود مسبقاً (كود: ${dupByHash.workerCode || "-"}، الاسم: ${dupByHash.name || "-"}).`
+          );
+        }
+
+        currentPhotoHash = hash;
+        currentPhotoDataUrl = dataUrl;
+        el("photoPreview").src = dataUrl;
+        el("photoPreview").classList.remove("hidden");
+        el("photoStatus").textContent = `تم التحميل من ${sourceLabel}: ${file.name}`;
+        el("photoHashText").textContent = `SHA-256: ${hash}`;
+      } catch (err) {
+        showAlert("formAlert", "تعذر قراءة الصورة المختارة، جرّب صورة أخرى.");
+      }
+    }
+
+    el("galleryInput").addEventListener("change", (e) => {
+      handleFileSelection(e.target.files?.[0], "الاستوديو");
+      e.target.value = "";
+    });
+
+    el("cameraInput").addEventListener("change", (e) => {
+      handleFileSelection(e.target.files?.[0], "الكاميرا");
+      e.target.value = "";
+    });
+
+    el("clearPhotoBtn").addEventListener("click", () => {
+      currentPhotoDataUrl = "";
+      currentPhotoHash = "";
+      el("photoPreview").src = "";
+      el("photoPreview").classList.add("hidden");
+      el("photoStatus").textContent = "لم يتم اختيار صورة بعد";
+      el("photoHashText").textContent = "";
+    });
+
+    function resetForm() {
+      editingId = null;
+      el("formTitle").textContent = "إضافة عامل جديد";
+      el("saveBtn").textContent = "حفظ السجل";
+      el("cancelEditBtn").classList.add("hidden");
+      el("workerForm").reset();
+      el("clearPhotoBtn").click();
+      hideAlert("formAlert");
+    }
+
+    el("cancelEditBtn").addEventListener("click", resetForm);
+
+    function findDuplicate(candidate) {
+      const code = normalizeCode(candidate.workerCode);
+      const nid = (candidate.nationalId || "").trim();
+      const hash = candidate.imageHash || "";
+
+      return workers.find((w) => {
+        if (editingId && w.id === editingId) return false;
+        const sameCode = code && normalizeCode(w.workerCode) === code;
+        const sameNid = nid && (w.nationalId || "").trim() === nid;
+        const sameHash = hash && (w.imageHash || "") === hash;
+        return sameCode || sameNid || sameHash;
+      });
+    }
+
+    el("workerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert("formAlert");
+
+      const record = {
+        workerCode: normalizeCode(el("workerCode").value),
+        department: (el("department").value || "").trim(),
+        name: (el("workerName").value || "").trim(),
+        nationalId: (el("nationalId").value || "").trim(),
+        phone: (el("phone").value || "").trim(),
+        notes: (el("notes").value || "").trim(),
+        photoDataUrl: currentPhotoDataUrl,
+        imageHash: currentPhotoHash
+      };
+
+      if (!record.workerCode || !record.department || !record.name || !record.nationalId) {
+        showAlert("formAlert", "يرجى استكمال كود العامل والقسم والاسم والرقم القومي.");
+        return;
+      }
+
+      const dup = findDuplicate(record);
+      if (dup) {
+        if (normalizeCode(dup.workerCode) === record.workerCode) {
+          showAlert("formAlert", `مرفوض: كود العامل (${record.workerCode}) مستخدم بالفعل.`);
+        } else if ((dup.nationalId || "").trim() === record.nationalId) {
+          showAlert("formAlert", `مرفوض: الرقم القومي (${record.nationalId}) مسجل مسبقاً.`);
+        } else {
+          showAlert("formAlert", "مرفوض: بصمة الصورة (SHA-256) مطابقة لسجل موجود مسبقاً.");
+        }
+        return;
+      }
+
+      try {
+        if (editingId) {
+          await updateDoc(doc(db, "workers", editingId), {
+            ...record,
+            updatedAt: serverTimestamp()
+          });
+          showAlert("formAlert", "تم تحديث بيانات العامل بنجاح.", "success");
+        } else {
+          await addDoc(workersCol, {
+            ...record,
+            createdAt: serverTimestamp(),
+            createdBy: auth.currentUser?.email || ""
+          });
+          showAlert("formAlert", "تم حفظ العامل بنجاح.", "success");
+        }
+        resetForm();
+      } catch (err) {
+        showAlert("formAlert", `فشل الحفظ: ${err.message}`);
+      }
+    });
+
     function renderTable() {
-      const q = el("searchInput").value.trim().toLowerCase();
-      const filtered = allWorkers.filter((w) =>
-        (w.name || "").toLowerCase().includes(q) ||
-        (w.nationalId || "").includes(q) ||
-        (w.notes || "").toLowerCase().includes(q)
-      );
-      el("countSpan").textContent = filtered.length;
+      const q = (el("searchInput").value || "").trim().toLowerCase();
+      const filtered = workers.filter((w) => {
+        const code = (w.workerCode || "").toLowerCase();
+        const dept = (w.department || "").toLowerCase();
+        const name = (w.name || "").toLowerCase();
+        const nid = (w.nationalId || "").toLowerCase();
+        return !q || code.includes(q) || dept.includes(q) || name.includes(q) || nid.includes(q);
+      });
+
+      el("countText").textContent = filtered.length;
       const tbody = el("workersTbody");
       tbody.innerHTML = "";
 
       filtered.forEach((w, idx) => {
         const tr = document.createElement("tr");
-        const dateStr = w.createdAt?.toDate ? w.createdAt.toDate().toLocaleString("ar-EG") : "";
+        const imgHtml = w.photoDataUrl
+          ? `<img src="${w.photoDataUrl}" alt="بطاقة" data-full="${w.photoDataUrl}" />`
+          : "-";
+
         tr.innerHTML = `
           <td>${idx + 1}</td>
-          <td>${escapeHtml(w.name || "")}</td>
-          <td>${escapeHtml(w.nationalId || "")}</td>
-          <td>${escapeHtml(w.notes || "")}</td>
-          <td>${w.photoDataUrl ? `<img class="thumb" src="${w.photoDataUrl}" alt="بطاقة">` : ""}</td>
-          <td title="${escapeHtml(w.photoHash || "")}">${(w.photoHash || "").slice(0, 10)}...</td>
-          <td>${escapeHtml(dateStr)}</td>
-          <td><button type="button" class="danger" data-del="${escapeHtml(w.nationalId)}">حذف</button></td>
+          <td><strong>${w.workerCode || ""}</strong></td>
+          <td>${w.department || ""}</td>
+          <td>${w.name || ""}</td>
+          <td>${w.nationalId || ""}</td>
+          <td>${w.phone || ""}</td>
+          <td>${imgHtml}</td>
+          <td>${w.notes || ""}</td>
+          <td>
+            <button type="button" class="small secondary edit-btn" data-id="${w.id}">تعديل</button>
+            <button type="button" class="small danger del-btn" data-id="${w.id}">حذف</button>
+          </td>
         `;
-        tr.querySelector(".thumb")?.addEventListener("click", () => {
-          el("modalImg").src = w.photoDataUrl;
-          el("imgModal").classList.add("open");
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll("img[data-full]").forEach((img) => {
+        img.addEventListener("click", () => {
+          el("modalImg").src = img.dataset.full;
+          el("imgModal").classList.remove("hidden");
         });
-        tr.querySelector("[data-del]")?.addEventListener("click", async (e) => {
-          const nid = e.target.getAttribute("data-del");
-          if (confirm(`تأكيد حذف السجل للرقم القومي ${nid}؟`)) {
-            await deleteDoc(doc(db, "workers", nid));
+      });
+
+      tbody.querySelectorAll(".edit-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const w = workers.find((item) => item.id === btn.dataset.id);
+          if (!w) return;
+          editingId = w.id;
+          el("formTitle").textContent = `تعديل بيانات: ${w.name || ""}`;
+          el("saveBtn").textContent = "حفظ التعديل";
+          el("cancelEditBtn").classList.remove("hidden");
+          el("workerCode").value = w.workerCode || "";
+          el("department").value = w.department || "";
+          el("workerName").value = w.name || "";
+          el("nationalId").value = w.nationalId || "";
+          el("phone").value = w.phone || "";
+          el("notes").value = w.notes || "";
+          currentPhotoDataUrl = w.photoDataUrl || "";
+          currentPhotoHash = w.imageHash || "";
+          if (currentPhotoDataUrl) {
+            el("photoPreview").src = currentPhotoDataUrl;
+            el("photoPreview").classList.remove("hidden");
+            el("photoStatus").textContent = "صورة محفوظة مسبقاً";
+            el("photoHashText").textContent = currentPhotoHash ? `SHA-256: ${currentPhotoHash}` : "";
+          } else {
+            el("clearPhotoBtn").click();
+          }
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+
+      tbody.querySelectorAll(".del-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("هل أنت متأكد من حذف هذا السجل؟")) return;
+          try {
+            await deleteDoc(doc(db, "workers", btn.dataset.id));
+          } catch (err) {
+            showAlert("formAlert", `تعذر الحذف: ${err.message}`);
           }
         });
-        tbody.appendChild(tr);
       });
     }
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
-    }
+    el("searchInput").addEventListener("input", renderTable);
+    el("imgModal").addEventListener("click", () => el("imgModal").classList.add("hidden"));
 
-    // المصادقة
+    el("exportCsvBtn").addEventListener("click", () => {
+      const headers = ["كود العامل", "القسم", "الاسم", "الرقم القومي", "الهاتف", "ملاحظات", "SHA-256"];
+      const rows = workers.map((w) => [
+        w.workerCode || "",
+        w.department || "",
+        w.name || "",
+        w.nationalId || "",
+        w.phone || "",
+        w.notes || "",
+        w.imageHash || ""
+      ]);
+      const csv = [headers, ...rows]
+        .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `workers-registry-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
     el("loginBtn").addEventListener("click", async () => {
+      hideAlert("authAlert");
       try {
         await signInWithEmailAndPassword(auth, el("emailInput").value.trim(), el("passwordInput").value);
       } catch (err) {
-        showMsg(el("authMsg"), "فشل الدخول: " + err.message, true);
+        showAlert("authAlert", `فشل الدخول: ${err.message}`);
       }
     });
 
-    el("registerBtn").addEventListener("click", async () => {
+    el("signupBtn").addEventListener("click", async () => {
+      hideAlert("authAlert");
       try {
         await createUserWithEmailAndPassword(auth, el("emailInput").value.trim(), el("passwordInput").value);
       } catch (err) {
-        showMsg(el("authMsg"), "فشل إنشاء الحساب: " + err.message, true);
+        showAlert("authAlert", `فشل إنشاء الحساب: ${err.message}`);
       }
     });
 
     el("logoutBtn").addEventListener("click", () => signOut(auth));
 
     onAuthStateChanged(auth, (user) => {
-      if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
       if (user) {
         el("authSection").classList.add("hidden");
-        el("mainSection").classList.remove("hidden");
-        el("appHeader").classList.remove("hidden");
-        el("userEmail").textContent = user.email;
+        el("appSection").classList.remove("hidden");
+        el("userInfo").textContent = `مسجل الدخول: ${user.email}`;
 
         const q = query(workersCol, orderBy("createdAt", "desc"));
         unsubscribeSnapshot = onSnapshot(q, (snap) => {
-          allWorkers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           renderTable();
         });
       } else {
+        el("appSection").classList.add("hidden");
         el("authSection").classList.remove("hidden");
-        el("mainSection").classList.add("hidden");
-        el("appHeader").classList.add("hidden");
       }
-    });
-
-    // حفظ عامل مع منع التكرار بالرقم القومي وبصمة الصورة
-    el("workerForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const name = el("nameInput").value.trim();
-      const nationalId = el("nidInput").value.trim();
-      const notes = el("notesInput").value.trim();
-      const file = el("photoInput").files[0];
-
-      if (!/^\d{14}$/.test(nationalId)) {
-        return showMsg(el("formMsg"), "الرقم القومي يجب أن يتكون من 14 رقماً.", true);
-      }
-      if (!file) {
-        return showMsg(el("formMsg"), "يرجى اختيار أو التقاط صورة البطاقة.", true);
-      }
-
-      if (allWorkers.some((w) => w.nationalId === nationalId)) {
-        return showMsg(el("formMsg"), "تنبيه: هذا الرقم القومي مسجل مسبقاً.", true);
-      }
-
-      el("saveBtn").disabled = true;
-      try {
-        const { dataUrl, hashHex } = await compressAndHash(file);
-        const dupImg = allWorkers.find((w) => w.photoHash === hashHex);
-        if (dupImg) {
-          return showMsg(el("formMsg"), `تنبيه: صورة البطاقة مطابقة لسجل موجود (${dupImg.nationalId}).`, true);
-        }
-
-        await setDoc(doc(db, "workers", nationalId), {
-          name,
-          nationalId,
-          notes,
-          photoDataUrl: dataUrl,
-          photoHash: hashHex,
-          createdBy: auth.currentUser.email,
-          createdAt: serverTimestamp()
-        });
-
-        el("workerForm").reset();
-        showMsg(el("formMsg"), "تم حفظ السجل ومزامنته بنجاح.");
-      } catch (err) {
-        showMsg(el("formMsg"), "خطأ أثناء الحفظ: " + err.message, true);
-      } finally {
-        el("saveBtn").disabled = false;
-      }
-    });
-
-    el("searchInput").addEventListener("input", renderTable);
-    el("toggleFormBtn").addEventListener("click", () => el("formCard").classList.toggle("hidden"));
-    el("imgModal").addEventListener("click", () => el("imgModal").classList.remove("open"));
-
-    // تصدير CSV (بدون تضمين الصور)
-    el("exportCsvBtn").addEventListener("click", () => {
-      const rows = [["الاسم", "الرقم القومي", "ملاحظات", "بصمة SHA-256", "تاريخ الإضافة"]];
-      allWorkers.forEach((w) => {
-        const dt = w.createdAt?.toDate ? w.createdAt.toDate().toISOString() : "";
-        rows.push([w.name || "", w.nationalId || "", w.notes || "", w.photoHash || "", dt]);
-      });
-      const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `workers-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
     });
   </script>
 </body>
 </html>
+
+      
+   
+

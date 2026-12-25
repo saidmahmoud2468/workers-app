@@ -1081,7 +1081,32 @@
     btn.disabled = true;
     msg.textContent = `جاري مزامنة ${records.length} سجل...`;
 
-    try {
+    try {    
+      for (const rec of records) {
+        const img = rec.imageBase64 || rec.cardImage || rec.image || rec.photo || '';
+        if (img && String(img).startsWith('data:image')) {
+          const safeId = rec.code || rec.serial || Date.now();
+          await postToDrive({
+            type: 'upload_image',
+            imageBase64: img,
+            fileName: `card_${safeId}.jpg`,
+            mimeType: img.includes('image/png') ? 'image/png' : 'image/jpeg'
+          });
+        }
+      }
+
+      await postToDrive({
+        type: 'backup_data',
+        format: 'json',
+        content: JSON.stringify(records, null, 2)
+      });
+
+      await postToDrive({
+        type: 'backup_data',
+        format: 'csv',
+        content: toCSV(records)
+      });
+
       await postToDrive({
         type: 'backup_data',
         format: 'json',

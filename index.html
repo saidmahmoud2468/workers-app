@@ -1035,24 +1035,31 @@
     });
   }
 
-  function readTableRecords() {
-    const rows = Array.from(document.querySelectorAll('table tbody tr'));
-    return rows.map((tr) => {
-      const cells = Array.from(tr.querySelectorAll('td')).map((td) => td.innerText.trim());
-      return {
-        status: cells[1] || '',
-        serial: cells[2] || '',
-        code: cells[3] || '',
-        department: cells[4] || '',
-        shift: cells[5] || '',
-        name: cells[6] || '',
-        nationalId: cells[7] || '',
-        phone: cells[8] || '',
-        card: cells[9] || '',
-        notes: cells[10] || ''
-      };
-    }).filter((r) => r.name || r.code || r.nationalId);
-  }
+ function readTableRecords() {
+  const rows = Array.from(document.querySelectorAll('table tbody tr'));
+  return rows.map((tr) => {
+    const tds = Array.from(tr.querySelectorAll('td'));
+    const cells = tds.map((td) => td.innerText.trim());
+    const cardCell = tds[9];
+    const imgEl = cardCell ? cardCell.querySelector('img') : null;
+    const cardImage = imgEl ? (imgEl.getAttribute('src') || '') : '';
+
+    return {
+      status: cells[1] || '',
+      serial: cells[2] || '',
+      code: cells[3] || '',
+      department: cells[4] || '',
+      shift: cells[5] || '',
+      name: cells[6] || '',
+      nationalId: cells[7] || '',
+      phone: cells[8] || '',
+      card: cells[9] || '',
+      cardImage: cardImage,
+      notes: cells[10] || ''
+    };
+  }).filter((r) => r.name || r.code || r.nationalId || r.cardImage);
+}
+
 
   function toCSV(records) {
     const headers = ['الحالة', 'رقم التسلسل', 'كود العامل', 'القسم', 'الوردية', 'الاسم', 'الرقم القومي', 'الهاتف', 'البطاقة', 'ملاحظات'];

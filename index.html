@@ -1090,17 +1090,32 @@
 
     try {    
       for (const rec of records) {
-        const img = rec.imageBase64 || rec.cardImage || rec.image || rec.photo || '';
-        if (img && String(img).startsWith('data:image')) {
-          const safeId = rec.code || rec.serial || Date.now();
-          await postToDrive({
-            type: 'upload_image',
-            imageBase64: img,
-            fileName: `card_${safeId}.jpg`,
-            mimeType: img.includes('image/png') ? 'image/png' : 'image/jpeg'
-          });
-        }
-      }
+  const cleanCode = String(rec.code || '').trim();
+  const cleanSerial = String(rec.serial || '').trim();
+  const safeId = (cleanCode && cleanCode !== '-') ? cleanCode :
+                 (cleanSerial && cleanSerial !== '-') ? `serial_${cleanSerial}` : '';
+
+  const img = rec.cardImage || rec.imageBase64 || rec.image || rec.photo || '';
+  if (safeId && img && String(img).startsWith('data:image')) {
+    const isPng = img.includes('image/png');
+    const ext = isPng ? 'png' : 'jpg';
+    const fileName = `card_${safeId}.${ext}`;
+
+    await postToDrive({
+      type: 'upload_image',
+      imageBase64: img,
+      fileName: fileName,
+      mimeType: isPng ? 'image/png' : 'image/jpeg',
+      code: cleanCode,
+      serial: cleanSerial
+    });
+
+    rec.card = fileName;
+  } else if (rec.card === '-') {
+    rec.card = '';
+  }
+}
+
 
       await postToDrive({
         type: 'backup_data',

@@ -345,6 +345,11 @@
             <button id="toggleIncompleteBtn" type="button" class="secondary small">عرض الناقص فقط</button>
             <input id="searchInput" type="search" style="width: 240px; max-width: 100%;" placeholder="بحث بالتسلسل، الكود، القسم، الاسم، الرقم القومي..." />
           </div>
+          <div style="margin: 10px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+  <button id="syncDriveBtn" type="button" style="background: #0f766e; color: #fff; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;">مزامنة كاملة مع Google Drive</button>
+  <span id="syncMsg" style="font-size: 14px; color: #374151;"></span>
+</div>
+
         </div>
         <div class="table-wrap">
           <table>
@@ -1016,6 +1021,87 @@
     c.getContext('2d').drawImage(v,(v.videoWidth-w)/2,(v.videoHeight-h)/2,w,h,0,0,c.width,c.height);
     c.toBlob(blob=>{const inp=document.querySelector('input[type="file"]');if(inp&&blob){const dt=new DataTransfer();dt.items.add(new File([blob],'card.jpg',{type:'image/jpeg'}));inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));}stop();},'image/jpeg',.8);
   };
+})();
+</script>
+<script>
+(function () {
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx6s9P-C57NdggZKgxJLOpeOPVg5pCrObw6mcg29vabfkHBNyBDTXuu3DqQB4ul1xsZYA/exec';
+
+  async function postToDrive(payload) {
+    await fetch(SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  function readTableRecords() {
+    const rows = Array.from(document.querySelectorAll('table tbody tr'));
+    return rows.map((tr) => {
+      const cells = Array.from(tr.querySelectorAll('td')).map((td) => td.innerText.trim());
+      return {
+        status: cells[1] || '',
+        serial: cells[2] || '',
+        code: cells[3] || '',
+        department: cells[4] || '',
+        shift: cells[5] || '',
+        name: cells[6] || '',
+        nationalId: cells[7] || '',
+        phone: cells[8] || '',
+        card: cells[9] || '',
+        notes: cells[10] || ''
+      };
+    }).filter((r) => r.name || r.code || r.nationalId);
+  }
+
+  function toCSV(records) {
+    const headers = ['الحالة', 'رقم التسلسل', 'كود العامل', 'القسم', 'الوردية', 'الاسم', 'الرقم القومي', 'الهاتف', 'البطاقة', 'ملاحظات'];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [headers.map(esc).join(',')];
+    for (const r of records) {
+      lines.push([
+        r.status, r.serial, r.code, r.department, r.shift,
+        r.name, r.nationalId, r.phone, r.card, r.notes
+      ].map(esc).join(','));
+    }
+    return '\uFEFF' + lines.join('\n');
+  }
+
+  const btn = document.getElementById('syncDriveBtn');
+  const msg = document.getElementById('syncMsg');
+  if (!btn) return;
+
+  btn.addEventListener('click', async () => {
+    const records = readTableRecords();
+    if (!records.length) {
+      msg.textContent = 'لا توجد بيانات في الجدول لمزامنتها.';
+      return;
+    }
+
+    btn.disabled = true;
+    msg.textContent = `جاري مزامنة ${records.length} سجل...`;
+
+    try {
+      await postToDrive({
+        type: 'backup_data',
+        format: 'json',
+        content: JSON.stringify(records, null, 2)
+      });
+
+      await postToDrive({
+        type: 'backup_data',
+        format: 'csv',
+        content: toCSV(records)
+      });
+
+      msg.textContent = `تم إرسال ${records.length} سجل (JSON + CSV) إلى Google Drive.`;
+    } catch (err) {
+      console.error(err);
+      msg.textContent = 'حدث خطأ أثناء الإرسال، راجع Console.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
 })();
 </script>
 

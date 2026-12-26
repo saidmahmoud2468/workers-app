@@ -1151,136 +1151,170 @@
   });
 })();
 </script>
-<!-- مكتبة Tesseract.js للتعرف الضوئي على النصوص (OCR) -->
+<!-- مكتبة OCR مع معالجة مسبقة وقراءة مناطق البطاقة المصرية -->
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 (function () {
-  // تحويل الأرقام العربية والشرقية إلى أرقام إنجليزية
   function toEnglishDigits(str) {
-    return String(str || '')
-      .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-      .replace(/[٠١٢٣٤٥٦٧٨٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    return String(str || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
   }
 
-  // تنظيف النص واستخراج الرقم القومي (14 رقم يبدأ بـ 2 أو 3)
   function extractNationalID(rawText) {
-    const clean = toEnglishDigits(rawText).replace(/[\s-]/g, '');
+    const clean = toEnglishDigits(rawText).replace(/[^\d]/g, '');
     const match = clean.match(/[23]\d{13}/);
     return match ? match[0] : '';
   }
 
-  // استخراج الاسم المكون من سطرين (الحسيني + عامر رسمي حسن) وتجنب العنوان
-  function extractEgyptianName(lines) {
-    let nameLines = [];
+  function cleanArabicNameLines(lines) {
+    const blocked = [
+      'جمهورية', 'مصر', 'العربية', 'بطاقة', 'تحقيق', 'الشخصية',
+      'مركز', 'محافظة', 'قسم', 'شارع', 'قرية', 'عزبة', 'المنيا', 'ريده'
+    ];
 
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
+    const picked = [];
+    for (const raw of lines || []) {
+      const line = String(raw || '').replace(/[^\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
       if (!line) continue;
+      if (blocked.some((b) => line.includes(b))) continue;
 
-      // تجاهل ترويسة البطاقة
-      if (line.includes('جمهورية') || line.includes('بطاقة') || line.includes('تحقيق') || line.includes('الشخصية')) {
-        continue;
-      }
-      // تجاهل العنوان والقرى والمراكز والمحافظات
-      if (line.includes('مركز') || line.includes('قرية') || line.includes('ش ') || line.includes('شارع') || line.includes('محافظة') || line.includes('المنيا') || line.includes('ريده') || line.includes('عزبة') || line.includes('بلوك') || line.includes('قسم')) {
-        continue;
-      }
-      // تجاهل الأرقام والتواريخ والرقم القومي
-      if (/\d{4,}/.test(toEnglishDigits(line)) || line.includes('/') || line.match(/[23]\d{12,13}/)) {
-        continue;
-      }
+      const words = line.split(' ').filter((w) => w.length >= 2);
+      // تجاهل السطور المشوّشة ذات الكلمات الطويلة جداً أو الكثيرة جداً
+      if (words.length < 1 || words.length > 4) continue;
+      if (words.some((w) => w.length > 12)) continue;
 
-      // التحقق من أن السطر يحتوي على كلمات عربية فقط (الاسم)
-      const words = line.split(/\s+/).filter(w => /^[\u0600-\u06FF]+$/.test(w));
-      if (words.length > 0) {
-        nameLines.push(words.join(' '));
-      }
-
-      // نأخذ أول سطرين فقط (السطر الأول + السطر الثاني من الاسم)
-      if (nameLines.length === 2) {
-        break;
-      }
+      picked.push(words.join(' '));
+      if (picked.length === 2) break;
     }
 
-    if (nameLines.length > 0) {
-      // دمج السطرين معاً (مثال: الحسيني + عامر رسمي حسن -> الحسيني عامر رسمي حسن)
-      return nameLines.join(' ');
-    }
-    return '';
+    const joined = picked.join(' ').trim();
+    // تحقق بسيط من أن النص يشبه اسماً حقيقياً وليس رطانة
+    const arabicLetters = (joined.match(/[\u0600-\u06FF]/g) || []).length;
+    if (arabicLetters < 6 || joined.length > 60) return '';
+    return joined;
   }
 
-  // العثور على حقول الإدخال في الصفحة
   function findInputs() {
-    const nidInput = document.querySelector('input[placeholder*="14"]') ||
-                     document.querySelector('input[placeholder*="القومي"]') ||
-                     document.querySelector('input[id*="national" i]') ||
-                     document.querySelector('input[name*="national" i]');
+    const nidInput =
+      document.querySelector('input[placeholder*="14"]') ||
+      document.querySelector('input[placeholder*="القومي"]') ||
+      document.querySelector('input[id*="national" i]') ||
+      document.querySelector('input[name*="national" i]');
 
-    const nameInput = document.querySelector('input[placeholder*="الاسم"]') ||
-                      document.querySelector('input[placeholder*="الرباعي"]') ||
-                      document.querySelector('input[id*="name" i]') ||
-                      document.querySelector('input[name*="name" i]');
+    const nameInput =
+      document.querySelector('input[placeholder*="الاسم"]') ||
+      document.querySelector('input[placeholder*="الرباعي"]') ||
+      document.querySelector('input[id*="name" i]') ||
+      document.querySelector('input[name*="name" i]');
 
     return { nidInput, nameInput };
   }
 
-  // عرض حالة القراءة للمستخدم
   function showOcrStatus(input, text, color) {
     if (!input || !input.parentElement) return;
     let statusDiv = input.parentElement.querySelector('.ocr-status-note');
     if (!statusDiv) {
       statusDiv = document.createElement('div');
       statusDiv.className = 'ocr-status-note';
-      statusDiv.style.cssText = 'font-size:12px; margin-top:4px; font-weight:600;';
+      statusDiv.style.cssText = 'font-size:12px;margin-top:4px;font-weight:600;';
       input.parentElement.appendChild(statusDiv);
     }
     statusDiv.textContent = text;
     statusDiv.style.color = color;
   }
 
+  function loadImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = (e) => {
+        URL.revokeObjectURL(url);
+        reject(e);
+      };
+      img.src = url;
+    });
+  }
+
+  // قص منطقة من البطاقة وتحسين التباين (0..1 نسب مئوية)
+  function cropEnhancedDataUrl(img, rx, ry, rw, rh, contrastBoost) {
+    const sw = img.naturalWidth || img.width;
+    const sh = img.naturalHeight || img.height;
+    const sx = Math.max(0, Math.floor(sw * rx));
+    const sy = Math.max(0, Math.floor(sh * ry));
+    const cw = Math.max(1, Math.floor(sw * rw));
+    const ch = Math.max(1, Math.floor(sh * rh));
+
+    const scale = Math.max(1, 1400 / cw);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(cw * scale);
+    canvas.height = Math.round(ch * scale);
+
+    const ctx = canvas.getContext('2d');
+    ctx.filter = `grayscale(100%) contrast(${contrastBoost || 180}%) brightness(105%)`;
+    ctx.drawImage(img, sx, sy, cw, ch, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  }
+
   async function processCardImage(file) {
     const { nidInput, nameInput } = findInputs();
     if (!file) return;
 
-    if (nidInput) showOcrStatus(nidInput, 'جاري قراءة الرقم القومي من البطاقة...', '#0f766e');
+    if (nidInput) showOcrStatus(nidInput, 'جاري قراءة الرقم القومي...', '#0f766e');
     if (nameInput) showOcrStatus(nameInput, 'جاري قراءة الاسم...', '#0f766e');
 
+    let worker;
     try {
-      const { data } = await Tesseract.recognize(file, 'ara+eng', {
-        logger: () => {}
-      });
+      const img = await loadImageFile(file);
+      worker = await Tesseract.createWorker('ara+eng');
 
-      // 1. استخراج الرقم القومي
-      const nid = extractNationalID(data.text);
+      // 1) قراءة الرقم القومي من الجزء السفلي (أرقام فقط)
+      await worker.setParameters({
+        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+        tessedit_char_whitelist: '0123456789٠١٢٣٤٥٦٧٨٩ '
+      });
+      const nidCrop = cropEnhancedDataUrl(img, 0.22, 0.66, 0.75, 0.25, 220);
+      const nidRes = await worker.recognize(nidCrop);
+      const nid = extractNationalID(nidRes.data.text);
+
       if (nid && nidInput) {
         nidInput.value = nid;
         nidInput.dispatchEvent(new Event('input', { bubbles: true }));
         nidInput.dispatchEvent(new Event('change', { bubbles: true }));
-        showOcrStatus(nidInput, `تم التعرف تلقائياً: ${nid}`, '#15803d');
+        showOcrStatus(nidInput, `تم استخراج الرقم القومي: ${nid}`, '#15803d');
       } else if (nidInput) {
-        showOcrStatus(nidInput, 'لم يتم التقاط الرقم القومي بوضوح، يرجى كتابته يدوياً.', '#b45309');
+        showOcrStatus(nidInput, 'تعذر التقاط 14 رقماً بدقة، أدخله يدوياً.', '#b45309');
       }
 
-      // 2. استخراج الاسم (السطر الأول + السطر الثاني)
-      const lines = data.lines.map(l => l.text);
-      const fullName = extractEgyptianName(lines);
+      // 2) قراءة الاسم من الجزء الأيمن العلوي
+      await worker.setParameters({
+        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+        tessedit_char_whitelist: ''
+      });
+      const nameCrop = cropEnhancedDataUrl(img, 0.42, 0.30, 0.56, 0.36, 190);
+      const nameRes = await worker.recognize(nameCrop);
+      const lines = (nameRes.data.lines || []).map((l) => l.text);
+      const fullName = cleanArabicNameLines(lines);
+
       if (fullName && nameInput) {
         nameInput.value = fullName;
         nameInput.dispatchEvent(new Event('input', { bubbles: true }));
         nameInput.dispatchEvent(new Event('change', { bubbles: true }));
-        showOcrStatus(nameInput, `تم التعرف تلقائياً: ${fullName}`, '#15803d');
+        showOcrStatus(nameInput, `تم استخراج الاسم: ${fullName}`, '#15803d');
       } else if (nameInput) {
-        showOcrStatus(nameInput, 'لم يتم التقاط الاسم بالكامل، يرجى كتابته يدوياً.', '#b45309');
+        showOcrStatus(nameInput, 'الاسم غير واضح بما يكفي، اكتبه يدوياً.', '#b45309');
       }
-
     } catch (err) {
       console.error('OCR Error:', err);
-      if (nidInput) showOcrStatus(nidInput, 'حدث خطأ أثناء قراءة البطاقة.', '#b91c1c');
-      if (nameInput) showOcrStatus(nameInput, 'حدث خطأ أثناء قراءة البطاقة.', '#b91c1c');
+      if (nidInput) showOcrStatus(nidInput, 'تعذر القراءة التلقائية.', '#b91c1c');
+      if (nameInput) showOcrStatus(nameInput, 'تعذر القراءة التلقائية.', '#b91c1c');
+    } finally {
+      if (worker) await worker.terminate().catch(() => {});
     }
   }
 
-  // الاستماع لرفع الصور (من الاستوديو أو الكاميرا)
   document.addEventListener('change', (e) => {
     const target = e.target;
     if (target && target.matches('input[type="file"]') && target.files && target.files[0]) {
@@ -1288,6 +1322,9 @@
     }
   }, true);
 })();
+</script>
+
+
 </script>
 
 </body>

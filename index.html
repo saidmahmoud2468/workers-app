@@ -1048,9 +1048,12 @@
           <td>
             <button type="button" class="small secondary edit-btn" data-id="${w.id}">${incomplete ? "إكمال" : "تعديل"}</button>
             ${actionBtnHtml}
-            <button type="button" class="small danger del-btn" data-id="${w.id}">حذف</button>
-          </td>
-        `;
+            const escapeCsv = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+const headerLine = headers.map(escapeCsv).join(',');
+const bodyLines = rows.map((r) => r.map(escapeCsv).join(','));
+const prefix = includeBom ? '\uFEFFsep=,\n' : '';
+return prefix + [headerLine, ...bodyLines].join('\n');
+
         tbody.appendChild(tr);
       });
 

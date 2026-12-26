@@ -441,6 +441,29 @@
       doc, onSnapshot, query, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+    const el = (id) => document.getElementById(id);
+
+    function showAlert(targetId, msg, type = "error") {
+      const box = el(targetId);
+      if (!box) return;
+      box.textContent = msg;
+      box.className = `alert show ${type}`;
+    }
+
+    function hideAlert(targetId) {
+      const box = el(targetId);
+      if (!box) return;
+      box.className = "alert";
+      box.textContent = "";
+    }
+
+    window.addEventListener("error", (e) => {
+      showAlert("authAlert", `خطأ في الصفحة: ${e.message || "غير معروف"}`);
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      showAlert("authAlert", `خطأ غير متوقع: ${e.reason?.message || e.reason || ""}`);
+    });
+
     const firebaseConfig = {
       apiKey: "AIzaSyDP8ZVn5WS_jiewwIYA2FC-2dsJpv20PuA",
       authDomain: "workers-registry.firebaseapp.com",
@@ -482,8 +505,6 @@
     let isDragging = false;
     let dragStartX = 0;
     let dragStartY = 0;
-
-    const el = (id) => document.getElementById(id);
 
     function applyModalTransform() {
       const img = el("modalImg");
@@ -575,18 +596,6 @@
       const name = (el("workerName").value || "").trim() || "مسودة";
       openImageModal(currentPhotoDataUrl, `معاينة البطاقة — ${code} | ${name}`);
     });
-
-    function showAlert(targetId, msg, type = "error") {
-      const box = el(targetId);
-      box.textContent = msg;
-      box.className = `alert show ${type}`;
-    }
-
-    function hideAlert(targetId) {
-      const box = el(targetId);
-      box.className = "alert";
-      box.textContent = "";
-    }
 
     function normalizeCode(val) {
       return (val || "").trim().toUpperCase();
@@ -988,4 +997,274 @@
           ? `<span class="badge-warn">ناقص بيانات</span>`
           : `<span class="badge-ok">مكتمل</span>`;
 
-        if (w.isBanned)
+        if (w.isBanned) {
+          statusHtml = `<span class="badge-ban">ممنوع دخول</span>`;
+        } else if (w.unbanDate) {
+          statusHtml = `${statusHtml} <span class="badge-warn">معاد تفعيله</span>`;
+        }
+
+        const tr = document.createElement("tr");
+        const imgHtml = w.photoDataUrl
+          ? `<img src="${w.photoDataUrl}" alt="بطاقة" data-id="${w.id}" title="اضغط للتكبير" />`
+          : "-";
+
+        const noteText = w.isBanned
+          ? `سبب المنع: ${w.banReason || "-"} (${w.banDate || "-"}) ${w.notes ? "| " + w.notes : ""}`
+          : (w.notes || "-");
+
+        const actionBtnHtml = w.isBanned
+          ? `<button type="button" class="small ok-btn unban-btn" data-id="${w.id}">إعادة تفعيل</button>`
+          : `<button type="button" class="small warn-btn ban-btn" data-id="${w.id}">منع دخول</button>`;
+
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td>${statusHtml}</td>
+          <td>${w.serialNumber || "-"}</td>
+          <td><strong>${w.workerCode || "-"}</strong></td>
+          <td>${w.department || "-"}</td>
+          <td>${w.shift || "-"}</td>
+          <td>${w.name || "-"}</td>
+          <td>${w.nationalId || "-"}</td>
+          <td>${w.phone || "-"}</td>
+          <td>${imgHtml}</td>
+          <td>${noteText}</td>
+          <td>
+            <button type="button" class="small secondary edit-btn" data-id="${w.id}">${incomplete ? "إكمال" : "تعديل"}</button>
+            ${actionBtnHtml}
+            <button type="button" class="small danger del-btn" data-id="${w.id}">حذف</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll("img[data-id]").forEach((img) => {
+        img.addEventListener("click", () => {
+          const w = workers.find((item) => item.id === img.dataset.id);
+          if (!w || !w.photoDataUrl) return;
+          openImageModal(w.photoDataUrl, `بطاقة: ${w.workerCode || "بدون كود"} — ${w.name || "مسودة"}`);
+        });
+      });
+
+      tbody.querySelectorAll(".edit-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const w = workers.find((item) => item.id === btn.dataset.id);
+          if (!w) return;
+          editingId = w.id;
+          el("formTitle").textContent = `إكمال / تعديل بيانات: ${w.name || w.workerCode || "سجل بدون بيانات"}`;
+          el("saveBtn").textContent = "حفظ التعديل";
+          el("cancelEditBtn").classList.remove("hidden");
+          el("serialNumber").value = w.serialNumber || "";
+          el("workerCode").value = w.workerCode || "";
+          el("department").value = w.department || "";
+          el("shift").value = w.shift || "";
+          el("workerName").value = w.name || "";
+          el("nationalId").value = w.nationalId || "";
+          el("phone").value = w.phone || "";
+          el("notes").value = w.notes || "";
+          currentPhotoDataUrl = w.photoDataUrl || "";
+          currentPhotoHash = w.imageHash || "";
+          if (currentPhotoDataUrl) {
+            el("photoPreview").src = currentPhotoDataUrl;
+            el("photoPreview").classList.remove("hidden");
+            el("photoStatus").textContent = "صورة محفوظة مسبقاً — اضغط للتكبير";
+            el("photoHashText").textContent = currentPhotoHash ? `SHA-256: ${currentPhotoHash}` : "";
+          } else {
+            el("photoPreview").src = "";
+            el("photoPreview").classList.add("hidden");
+            el("photoStatus").textContent = "لم يتم اختيار صورة بعد";
+            el("photoHashText").textContent = "";
+          }
+          checkBlacklistWarning();
+        });
+      });
+
+      tbody.querySelectorAll(".ban-btn").forEach((btn) => {
+        btn.addEventListener("click", () => banWorker(btn.dataset.id));
+      });
+
+      tbody.querySelectorAll(".unban-btn").forEach((btn) => {
+        btn.addEventListener("click", () => reactivateWorker(btn.dataset.id));
+      });
+
+      tbody.querySelectorAll(".del-btn").forEach((btn) => {
+        btn.addEventListener("click", () => safeDeleteWorker(btn.dataset.id, btn));
+      });
+    }
+
+    function buildWorkersCsv(list, includeBom = true) {
+      const headers = [
+        "الحالة",
+        "رقم التسلسل",
+        "كود العامل",
+        "القسم",
+        "الوردية",
+        "الاسم",
+        "الرقم القومي",
+        "الهاتف",
+        "ملاحظات",
+        "رابط_البطاقة",
+        "حالة_الدخول",
+        "سبب_المنع_والإعادة"
+      ];
+      const rows = list.map((w) => {
+        const incomplete = isRecordIncomplete(w);
+        const entryStatus = w.isBanned ? "ممنوع_دخول" : (w.unbanDate ? "معاد_تفعيله" : "نشط");
+        const banSummary = w.isBanned
+          ? `${w.banReason || "غير محدد"} (${w.banDate || "-"})`
+          : (w.unbanDate ? `سابقاً: ${w.banReason || "-"} (${w.banDate || "-"}) -> أُعيد: ${w.unbanReason || "-"} (${w.unbanDate})` : "-");
+        const cardLink = w.cardUrl || w.card || w.driveUrl || "-";
+        return [
+          incomplete ? "ناقص بيانات" : "مكتمل",
+          w.serialNumber || "-",
+          w.workerCode || "-",
+          w.department || "-",
+          w.shift || "-",
+          w.name || "",
+          w.nationalId || "",
+          w.phone || "-",
+          w.notes || "-",
+          cardLink,
+          entryStatus,
+          banSummary
+        ];
+      });
+      return (includeBom ? "\uFEFF" : "") + [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    }
+
+    function downloadCsvFile(filename, csvText) {
+      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    el("exportCsvBtn").addEventListener("click", () => {
+      downloadCsvFile(`العمالة_${new Date().toISOString().slice(0, 10)}.csv`, buildWorkersCsv(workers, true));
+    });
+
+    el("exportBannedCsvBtn").addEventListener("click", () => {
+      const banned = workers.filter((w) => Boolean(w.isBanned));
+      downloadCsvFile(`ممنوع_الدخول_${new Date().toISOString().slice(0, 10)}.csv`, buildWorkersCsv(banned, true));
+    });
+
+    async function syncWithGoogleDrive() {
+      const btn = el("syncDriveBtn");
+      const msg = el("syncMsg");
+      if (!DRIVE_WEB_APP_URL) return;
+
+      btn.disabled = true;
+      if (msg) msg.textContent = "جاري المزامنة مع Google Drive...";
+
+      try {
+        const csvContent = buildWorkersCsv(workers, false);
+        const jsonContent = JSON.stringify(workers, null, 2);
+
+        await Promise.all([
+          fetch(DRIVE_WEB_APP_URL, {
+            method: "POST",
+            mode: "no-cors",
+            body: JSON.stringify({ type: "backup_data", format: "csv", content: csvContent })
+          }),
+          fetch(DRIVE_WEB_APP_URL, {
+            method: "POST",
+            mode: "no-cors",
+            body: JSON.stringify({ type: "backup_data", format: "json", content: jsonContent })
+          })
+        ]);
+
+        if (msg) msg.textContent = "تمت المزامنة مع Google Drive.";
+      } catch (err) {
+        if (msg) msg.textContent = `تعذرت المزامنة: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    el("syncDriveBtn").addEventListener("click", syncWithGoogleDrive);
+
+    ["searchInput", "deptFilter", "shiftFilter", "codeSort"].forEach((id) => {
+      el(id).addEventListener("input", renderTable);
+      el(id).addEventListener("change", renderTable);
+    });
+
+    el("toggleIncompleteBtn").addEventListener("click", () => {
+      onlyIncomplete = !onlyIncomplete;
+      el("toggleIncompleteBtn").textContent = onlyIncomplete ? "عرض الكل" : "عرض الناقص فقط";
+      renderTable();
+    });
+
+    el("loginBtn").addEventListener("click", async () => {
+      hideAlert("authAlert");
+      const email = el("emailInput").value.trim();
+      const pass = el("passwordInput").value;
+      if (!email || !pass) {
+        showAlert("authAlert", "أدخل البريد الإلكتروني وكلمة المرور أولاً.");
+        return;
+      }
+      el("loginBtn").disabled = true;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        showAlert("authAlert", `فشل الدخول: ${err.code || ""} — ${err.message}`);
+      } finally {
+        el("loginBtn").disabled = false;
+      }
+    });
+
+    el("signupBtn").addEventListener("click", async () => {
+      hideAlert("authAlert");
+      const email = el("emailInput").value.trim();
+      const pass = el("passwordInput").value;
+      if (!email || !pass) {
+        showAlert("authAlert", "أدخل البريد الإلكتروني وكلمة المرور لإنشاء الحساب.");
+        return;
+      }
+      el("signupBtn").disabled = true;
+      try {
+        await createUserWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        showAlert("authAlert", `فشل إنشاء الحساب: ${err.code || ""} — ${err.message}`);
+      } finally {
+        el("signupBtn").disabled = false;
+      }
+    });
+
+    el("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      if (user) {
+        el("authSection").classList.add("hidden");
+        el("appSection").classList.remove("hidden");
+        el("userInfo").textContent = `مسجل الدخول: ${user.email || ""}`;
+
+        const q = query(workersCol, orderBy("createdAt", "desc"));
+        unsubscribeSnapshot = onSnapshot(
+          q,
+          (snap) => {
+            workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            syncDepartmentOptions();
+            renderTable();
+            checkBlacklistWarning();
+          },
+          (err) => {
+            showAlert("formAlert", `تعذر تحميل البيانات: ${err.message}`);
+          }
+        );
+      } else {
+        el("appSection").classList.add("hidden");
+        el("authSection").classList.remove("hidden");
+        workers = [];
+      }
+    });
+  </script>
+</body>
+</html>

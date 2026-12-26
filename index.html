@@ -1170,6 +1170,30 @@
       downloadCsvFile(`ممنوع_الدخول_${new Date().toISOString().slice(0, 10)}.csv`, buildWorkersCsv(banned, true));
     });
 
+       async function postToDriveSync(payloadObj) {
+      const res = await fetch(DRIVE_WEB_APP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payloadObj)
+      });
+
+      if (res.type === "opaque") {
+        return { ok: true, opaque: true };
+      }
+
+      const text = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        throw new Error(`رد غير متوقع من Drive (${res.status})`);
+      }
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
     async function syncWithGoogleDrive() {
       const btn = el("syncDriveBtn");
       const msg = el("syncMsg");
@@ -1189,22 +1213,26 @@
         }));
         const jsonContent = JSON.stringify(payloadWorkers, null, 2);
 
-                await fetch(DRIVE_WEB_APP_URL, {
-          method: "POST",
-          mode: "no-cors",
-          body: JSON.stringify({ type: "backup_data", format: "json", content: jsonContent })
+        const outJson = await postToDriveSync({
+          type: "backup_data",
+          format: "json",
+          content: jsonContent
         });
 
-        await new Promise((r) => setTimeout(r, 1200));
-
-        await fetch(DRIVE_WEB_APP_URL, {
-          method: "POST",
-          mode: "no-cors",
-          body: JSON.stringify({ type: "backup_data", format: "csv", content: csvContent })
+        const outCsv = await postToDriveSync({
+          type: "backup_data",
+          format: "csv",
+          content: csvContent
         });
 
-
-        if (msg) msg.textContent = "تمت المزامنة مع Google Drive.";
+        if (msg) {
+          if (outJson.opaque || outCsv.opaque) {
+            msg.textContent = "تم إرسال المزامنة إلى Google Drive (تحقق من الملفات للتأكيد).";
+          } else {
+            const added = outCsv.historyAdded ?? "-";
+            msg.textContent = `تمت المزامنة (${workers.length} سجل — أرشيف جديد: ${added}).`;
+          }
+        }
       } catch (err) {
         if (msg) msg.textContent = `تعذرت المزامنة: ${err.message}`;
       } finally {

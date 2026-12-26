@@ -614,6 +614,23 @@
       );
     }
 
+    function extractCardLink(w) {
+      if (!w) return "";
+      const direct =
+        w.cardUrl ||
+        w.cardLink ||
+        w.photoUrl ||
+        w.driveLink ||
+        w.driveUrl ||
+        w.card;
+      if (direct && String(direct).trim()) return String(direct).trim();
+      if (typeof w.notes === "string") {
+        const match = w.notes.match(/https?:\/\/\S+/);
+        if (match) return match[0];
+      }
+      return "";
+    }
+
     function checkBlacklistWarning() {
       const box = el("blacklistAlertBox");
       if (!box) return;
@@ -1112,7 +1129,7 @@
         const banSummary = w.isBanned
           ? `${w.banReason || "غير محدد"} (${w.banDate || "-"})`
           : (w.unbanDate ? `سابقاً: ${w.banReason || "-"} (${w.banDate || "-"}) -> أُعيد: ${w.unbanReason || "-"} (${w.unbanDate})` : "-");
-        const cardLink = w.cardUrl || w.card || w.driveUrl || "-";
+        const cardLink = extractCardLink(w) || "-";
         return [
           incomplete ? "ناقص بيانات" : "مكتمل",
           w.serialNumber || "-",
@@ -1160,7 +1177,14 @@
 
       try {
         const csvContent = buildWorkersCsv(workers, false);
-        const jsonContent = JSON.stringify(workers, null, 2);
+        const payloadWorkers = workers.map((w) => ({
+          id: w.id || "",
+          workerCode: w.workerCode || "",
+          nationalId: w.nationalId || "",
+          photoDataUrl: w.photoDataUrl || "",
+          cardUrl: extractCardLink(w)
+        }));
+        const jsonContent = JSON.stringify(payloadWorkers, null, 2);
 
         await Promise.all([
           fetch(DRIVE_WEB_APP_URL, {

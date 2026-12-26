@@ -75,7 +75,8 @@
       font-weight: 600;
       width: auto;
     }
-    button:hover { background: var(--primary-hover); }
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.secondary { background: #374151; }
     button.danger { background: var(--danger); }
     button.small { padding: 6px 10px; font-size: 12px; }
@@ -117,9 +118,7 @@
       cursor: pointer;
       margin: 0;
     }
-    .photo-actions label.btn-cam {
-      background: #1f2937;
-    }
+    .photo-actions label.btn-cam { background: #1f2937; }
     input[type="file"] { display: none; }
     .preview-box {
       display: flex;
@@ -346,10 +345,9 @@
             <input id="searchInput" type="search" style="width: 240px; max-width: 100%;" placeholder="بحث بالتسلسل، الكود، القسم، الاسم، الرقم القومي..." />
           </div>
           <div style="margin: 10px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-  <button id="syncDriveBtn" type="button" style="background: #0f766e; color: #fff; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;">مزامنة كاملة مع Google Drive</button>
-  <span id="syncMsg" style="font-size: 14px; color: #374151;"></span>
-</div>
-
+            <button id="syncDriveBtn" type="button" style="background: #0f766e; color: #fff; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;">مزامنة كاملة مع Google Drive</button>
+            <span id="syncMsg" style="font-size: 14px; color: #374151;"></span>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -404,14 +402,17 @@
       doc, onSnapshot, query, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const firebaseConfig = {apiKey: "AIzaSyDP8ZVn5WS_jiewwIYA2FC-2dsJpv20PuA",
-  authDomain: "workers-registry.firebaseapp.com",
-  projectId: "workers-registry",
-  storageBucket: "workers-registry.firebasestorage.app",
-  messagingSenderId: "604307241532",
-  appId: "1:604307241532:web:b68bc5ec835f6666302139"
-      
+    const firebaseConfig = {
+      apiKey: "AIzaSyDP8ZVn5WS_jiewwIYA2FC-2dsJpv20PuA",
+      authDomain: "workers-registry.firebaseapp.com",
+      projectId: "workers-registry",
+      storageBucket: "workers-registry.firebasestorage.app",
+      messagingSenderId: "604307241532",
+      appId: "1:604307241532:web:b68bc5ec835f6666302139"
     };
+
+    // ضع رابط Google Apps Script Web App الخاص بك هنا
+    const DRIVE_WEB_APP_URL = "";
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -433,8 +434,8 @@
     let currentPhotoHash = "";
     let unsubscribeSnapshot = null;
     let onlyIncomplete = false;
+    const deletingIds = new Set();
 
-    // حالة تكبير وتدوير وتحريك الصورة في النافذة
     let zoomScale = 1;
     let rotationDeg = 0;
     let panX = 0;
@@ -595,11 +596,7 @@
         deptFilter.appendChild(opt);
       });
 
-      if (uniqueRegistered.includes(currentValue)) {
-        deptFilter.value = currentValue;
-      } else {
-        deptFilter.value = "";
-      }
+      deptFilter.value = uniqueRegistered.includes(currentValue) ? currentValue : "";
     }
 
     async function computeSha256FromFile(file) {
@@ -725,15 +722,8 @@
       };
 
       const hasAnyData =
-        record.serialNumber ||
-        record.workerCode ||
-        record.department ||
-        record.shift ||
-        record.name ||
-        record.nationalId ||
-        record.phone ||
-        record.notes ||
-        record.photoDataUrl;
+        record.serialNumber || record.workerCode || record.department || record.shift ||
+        record.name || record.nationalId || record.phone || record.notes || record.photoDataUrl;
 
       if (!hasAnyData) {
         showAlert("formAlert", "ارفع صورة البطاقة أو أدخل بيانات العامل أولاً.");
@@ -753,6 +743,8 @@
       }
 
       const incomplete = isRecordIncomplete(record);
+      const saveBtn = el("saveBtn");
+      saveBtn.disabled = true;
 
       try {
         if (editingId) {
@@ -778,7 +770,7 @@
           showAlert(
             "formAlert",
             incomplete
-              ? "تم حفظ الصورة في التطبيق بنجاح، يمكنك إكمال باقي البيانات من الكمبيوتر عبر زر تعديل."
+              ? "تم حفظ الصورة في التطبيق بنجاح، يمكنك إكمال باقي البيانات عبر زر تعديل."
               : "تم حفظ العامل بنجاح.",
             "success"
           );
@@ -786,8 +778,42 @@
         resetForm();
       } catch (err) {
         showAlert("formAlert", `فشل الحفظ: ${err.message}`);
+      } finally {
+        saveBtn.disabled = false;
       }
     });
+
+    // آلية الحذف الآمن: تمنع التكرار، تعطل الزر، تحذف من Firestore، وتصفّر النموذج إذا كان قيد التعديل
+    async function safeDeleteWorker(workerId, buttonEl) {
+      const id = String(workerId || "").trim();
+      if (!id || deletingIds.has(id)) return;
+
+      const target = workers.find((w) => w.id === id);
+      const label = target ? `${target.name || "سجل"} (${target.workerCode || target.nationalId || id})` : id;
+
+      if (!confirm(`تأكيد حذف هذا السجل نهائياً:\n${label}`)) return;
+
+      deletingIds.add(id);
+      const prevText = buttonEl ? buttonEl.textContent : "حذف";
+      if (buttonEl) {
+        buttonEl.disabled = true;
+        buttonEl.textContent = "جاري الحذف...";
+      }
+
+      try {
+        await deleteDoc(doc(db, "workers", id));
+        if (editingId === id) resetForm();
+        showAlert("formAlert", "تم حذف السجل بنجاح.", "success");
+      } catch (err) {
+        showAlert("formAlert", `تعذر الحذف: ${err.message}`);
+      } finally {
+        deletingIds.delete(id);
+        if (buttonEl && buttonEl.isConnected) {
+          buttonEl.disabled = false;
+          buttonEl.textContent = prevText;
+        }
+      }
+    }
 
     function renderTable() {
       const incompleteTotal = workers.filter(isRecordIncomplete).length;
@@ -803,21 +829,10 @@
         if (selectedDept && (w.department || "").trim() !== selectedDept) return false;
         if (selectedShift && (w.shift || "").trim() !== selectedShift) return false;
 
-        const serial = (w.serialNumber || "").toLowerCase();
-        const code = (w.workerCode || "").toLowerCase();
-        const dept = (w.department || "").toLowerCase();
-        const shift = (w.shift || "").toLowerCase();
-        const name = (w.name || "").toLowerCase();
-        const nid = (w.nationalId || "").toLowerCase();
-        return (
-          !q ||
-          serial.includes(q) ||
-          code.includes(q) ||
-          dept.includes(q) ||
-          shift.includes(q) ||
-          name.includes(q) ||
-          nid.includes(q)
-        );
+        const hay = [
+          w.serialNumber, w.workerCode, w.department, w.shift, w.name, w.nationalId
+        ].map((v) => (v || "").toLowerCase()).join(" ");
+        return !q || hay.includes(q);
       });
 
       if (sortMode === "code_asc" || sortMode === "code_desc") {
@@ -871,8 +886,7 @@
         img.addEventListener("click", () => {
           const w = workers.find((item) => item.id === img.dataset.id);
           if (!w || !w.photoDataUrl) return;
-          const title = `بطاقة: ${w.workerCode || "بدون كود"} — ${w.name || "مسودة"}`;
-          openImageModal(w.photoDataUrl, title);
+          openImageModal(w.photoDataUrl, `بطاقة: ${w.workerCode || "بدون كود"} — ${w.name || "مسودة"}`);
         });
       });
 
@@ -907,30 +921,12 @@
       });
 
       tbody.querySelectorAll(".del-btn").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          if (!confirm("هل أنت متأكد من حذف هذا السجل؟")) return;
-          try {
-            await deleteDoc(doc(db, "workers", btn.dataset.id));
-          } catch (err) {
-            showAlert("formAlert", `تعذر الحذف: ${err.message}`);
-          }
-        });
+        btn.addEventListener("click", () => safeDeleteWorker(btn.dataset.id, btn));
       });
     }
 
-    el("toggleIncompleteBtn").addEventListener("click", () => {
-      onlyIncomplete = !onlyIncomplete;
-      el("toggleIncompleteBtn").textContent = onlyIncomplete ? "عرض الكل" : "عرض الناقص فقط";
-      renderTable();
-    });
-
-    el("deptFilter").addEventListener("change", renderTable);
-    el("shiftFilter").addEventListener("change", renderTable);
-    el("codeSort").addEventListener("change", renderTable);
-    el("searchInput").addEventListener("input", renderTable);
-
-    el("exportCsvBtn").addEventListener("click", () => {
-      const headers = ["الحالة", "رقم التسلسل", "كود العامل", "القسم", "الوردية", "الاسم", "الرقم القومي", "الهاتف", "ملاحظات", "SHA-256"];
+    function buildCsv() {
+      const headers = ["الحالة", "رقم التسلسل", "كود العامل", "القسم", "الوردية", "الاسم", "الرقم القومي", "الهاتف", "ملاحظات"];
       const rows = workers.map((w) => [
         isRecordIncomplete(w) ? "ناقص بيانات" : "مكتمل",
         w.serialNumber || "",
@@ -938,30 +934,85 @@
         w.department || "",
         w.shift || "",
         w.name || "",
-        w.nationalId || "",
+        w.nationalId ? `'${w.nationalId}` : "",
         w.phone || "",
-        w.notes || "",
-        w.imageHash || ""
+        w.notes || ""
       ]);
       const csv = [headers, ...rows]
-        .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+        .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
         .join("\n");
+      return "\uFEFF" + csv;
+    }
 
-      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    el("exportCsvBtn").addEventListener("click", () => {
+      const blob = new Blob([buildCsv()], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `workers-registry-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `workers_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     });
+
+    el("syncDriveBtn").addEventListener("click", async () => {
+      if (!DRIVE_WEB_APP_URL) {
+        el("syncMsg").textContent = "ضع رابط Google Apps Script في DRIVE_WEB_APP_URL أولاً.";
+        return;
+      }
+      const btn = el("syncDriveBtn");
+      btn.disabled = true;
+      el("syncMsg").textContent = "جاري المزامنة...";
+      try {
+        await fetch(DRIVE_WEB_APP_URL, {
+          method: "POST",
+          mode: "no-cors",
+          body: JSON.stringify({ type: "backup_data", format: "csv", content: buildCsv() })
+        });
+        await fetch(DRIVE_WEB_APP_URL, {
+          method: "POST",
+          mode: "no-cors",
+          body: JSON.stringify({
+            type: "backup_data",
+            format: "json",
+            content: JSON.stringify(workers.map(({ photoDataUrl, ...rest }) => rest), null, 2)
+          })
+        });
+        for (const w of workers) {
+          if (w.photoDataUrl) {
+            await fetch(DRIVE_WEB_APP_URL, {
+              method: "POST",
+              mode: "no-cors",
+              body: JSON.stringify({
+                type: "upload_image",
+                fileName: `card_${w.workerCode || w.id}.jpg`,
+                mimeType: "image/jpeg",
+                imageBase64: w.photoDataUrl
+              })
+            });
+          }
+        }
+        el("syncMsg").textContent = "تمت المزامنة مع Google Drive.";
+      } catch (err) {
+        el("syncMsg").textContent = `خطأ في المزامنة: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    el("toggleIncompleteBtn").addEventListener("click", () => {
+      onlyIncomplete = !onlyIncomplete;
+      el("toggleIncompleteBtn").textContent = onlyIncomplete ? "عرض الكل" : "عرض الناقص فقط";
+      renderTable();
+    });
+    ["deptFilter", "shiftFilter", "codeSort"].forEach((id) => el(id).addEventListener("change", renderTable));
+    el("searchInput").addEventListener("input", renderTable);
 
     el("loginBtn").addEventListener("click", async () => {
       hideAlert("authAlert");
       try {
         await signInWithEmailAndPassword(auth, el("emailInput").value.trim(), el("passwordInput").value);
       } catch (err) {
-        showAlert("authAlert", `فشل الدخول: ${err.message}`);
+        showAlert("authAlert", err.message);
       }
     });
 
@@ -970,7 +1021,7 @@
       try {
         await createUserWithEmailAndPassword(auth, el("emailInput").value.trim(), el("passwordInput").value);
       } catch (err) {
-        showAlert("authAlert", `فشل إنشاء الحساب: ${err.message}`);
+        showAlert("authAlert", err.message);
       }
     });
 
@@ -981,351 +1032,23 @@
         unsubscribeSnapshot();
         unsubscribeSnapshot = null;
       }
-      if (user) {
-        el("authSection").classList.add("hidden");
-        el("appSection").classList.remove("hidden");
-        el("userInfo").textContent = `مسجل الدخول: ${user.email}`;
-
-        const q = query(workersCol, orderBy("createdAt", "desc"));
-        unsubscribeSnapshot = onSnapshot(q, (snap) => {
-          workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          syncDepartmentOptions();
-          renderTable();
-        });
-      } else {
+      if (!user) {
+        workers = [];
         el("appSection").classList.add("hidden");
         el("authSection").classList.remove("hidden");
+        return;
       }
+      el("authSection").classList.add("hidden");
+      el("appSection").classList.remove("hidden");
+      el("userInfo").textContent = `مسجل الدخول: ${user.email}`;
+
+      const q = query(workersCol, orderBy("createdAt", "desc"));
+      unsubscribeSnapshot = onSnapshot(q, (snap) => {
+        workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        syncDepartmentOptions();
+        renderTable();
+      });
     });
   </script>
- <script>
-(function(){
-  const overlay=document.createElement('div');
-  overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:12px';
-  overlay.innerHTML='<div style="position:relative;width:90vw;max-width:460px;aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:#000"><video id="camV" autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;top:50%;left:50%;width:84%;aspect-ratio:85.6/54;transform:translate(-50%,-50%);border:2px solid #22c55e;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none"></div></div><div><button id="camSnap" type="button" style="padding:8px 16px;background:#22c55e;color:#fff;border:0;border-radius:6px">التقاط</button> <button id="camClose" type="button" style="padding:8px 16px;background:#475569;color:#fff;border:0;border-radius:6px">إغلاق</button></div>';
-  document.body.appendChild(overlay);
-  let stream;
-  const stop=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());overlay.style.display='none';};
-  document.addEventListener('click',async e=>{
-    const b=e.target.closest('button,label');
-    if(b&&b.textContent.includes('تصوير البطاقة بالكاميرا')){
-      e.preventDefault();e.stopPropagation();
-      try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});camV.srcObject=stream;overlay.style.display='flex';}
-      catch(err){alert('تعذر فتح الكاميرا: '+err.message);}
-    }
-  },true);
-  camClose.onclick=stop;
-  camSnap.onclick=()=>{
-    const v=camV,r=85.6/54;let w=v.videoWidth*.84,h=w/r;if(h>v.videoHeight*.8){h=v.videoHeight*.8;w=h*r;}
-    const c=document.createElement('canvas');c.width=Math.min(1200,Math.round(w));c.height=Math.round(c.width/r);
-    c.getContext('2d').drawImage(v,(v.videoWidth-w)/2,(v.videoHeight-h)/2,w,h,0,0,c.width,c.height);
-    c.toBlob(blob=>{const inp=document.querySelector('input[type="file"]');if(inp&&blob){const dt=new DataTransfer();dt.items.add(new File([blob],'card.jpg',{type:'image/jpeg'}));inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));}stop();},'image/jpeg',.8);
-  };
-})();
-</script>
-<script>
-(function () {
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx6s9P-C57NdggZKgxJLOpeOPVg5pCrObw6mcg29vabfkHBNyBDTXuu3DqQB4ul1xsZYA/exec';
-
-  async function postToDrive(payload) {
-    await fetch(SCRIPT_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      body: JSON.stringify(payload)
-    });
-  }
-
- function readTableRecords() {
-  const rows = Array.from(document.querySelectorAll('table tbody tr'));
-  return rows.map((tr) => {
-    const tds = Array.from(tr.querySelectorAll('td'));
-    const cells = tds.map((td) => td.innerText.trim());
-    const cardCell = tds[9];
-    const imgEl = cardCell ? cardCell.querySelector('img') : null;
-    const cardImage = imgEl ? (imgEl.getAttribute('src') || '') : '';
-
-    return {
-      status: cells[1] || '',
-      serial: cells[2] || '',
-      code: cells[3] || '',
-      department: cells[4] || '',
-      shift: cells[5] || '',
-      name: cells[6] || '',
-      nationalId: cells[7] || '',
-      phone: cells[8] || '',
-      card: cells[9] || '',
-      cardImage: cardImage,
-      notes: cells[10] || ''
-    };
-  }).filter((r) => r.name || r.code || r.nationalId || r.cardImage);
-}
-
-
-  function toCSV(records) {
-    const headers = ['الحالة', 'رقم التسلسل', 'كود العامل', 'القسم', 'الوردية', 'الاسم', 'الرقم القومي', 'الهاتف', 'البطاقة', 'ملاحظات'];
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = [headers.map(esc).join(',')];
-    for (const r of records) {
-      lines.push([
-        r.status, r.serial, r.code, r.department, r.shift,
-        r.name, r.nationalId, r.phone, r.card, r.notes
-      ].map(esc).join(','));
-    }
-    return '\uFEFF' + lines.join('\n');
-  }
-
-  const btn = document.getElementById('syncDriveBtn');
-  const msg = document.getElementById('syncMsg');
-  if (!btn) return;
-
-  btn.addEventListener('click', async () => {
-    const records = readTableRecords();
-    if (!records.length) {
-      msg.textContent = 'لا توجد بيانات في الجدول لمزامنتها.';
-      return;
-    }
-
-    btn.disabled = true;
-    msg.textContent = `جاري مزامنة ${records.length} سجل...`;
-
-    try {    
-      for (const rec of records) {
-  const cleanCode = String(rec.code || '').trim();
-  const cleanSerial = String(rec.serial || '').trim();
-  const safeId = (cleanCode && cleanCode !== '-') ? cleanCode :
-                 (cleanSerial && cleanSerial !== '-') ? `serial_${cleanSerial}` : '';
-
-  const img = rec.cardImage || rec.imageBase64 || rec.image || rec.photo || '';
-  if (safeId && img && String(img).startsWith('data:image')) {
-    const isPng = img.includes('image/png');
-    const ext = isPng ? 'png' : 'jpg';
-    const fileName = `card_${safeId}.${ext}`;
-
-    await postToDrive({
-      type: 'upload_image',
-      imageBase64: img,
-      fileName: fileName,
-      mimeType: isPng ? 'image/png' : 'image/jpeg',
-      code: cleanCode,
-      serial: cleanSerial
-    });
-
-    rec.card = fileName;
-  } else if (rec.card === '-') {
-    rec.card = '';
-  }
-}
-
-
-      await postToDrive({
-        type: 'backup_data',
-        format: 'json',
-        content: JSON.stringify(records, null, 2)
-      });
-
-      await postToDrive({
-        type: 'backup_data',
-        format: 'csv',
-        content: toCSV(records)
-      });
-
-      await postToDrive({
-        type: 'backup_data',
-        format: 'json',
-        content: JSON.stringify(records, null, 2)
-      });
-
-      await postToDrive({
-        type: 'backup_data',
-        format: 'csv',
-        content: toCSV(records)
-      });
-
-      msg.textContent = `تم إرسال ${records.length} سجل (JSON + CSV) إلى Google Drive.`;
-    } catch (err) {
-      console.error(err);
-      msg.textContent = 'حدث خطأ أثناء الإرسال، راجع Console.';
-    } finally {
-      btn.disabled = false;
-    }
-  });
-})();
-</script>
-<!-- مكتبة OCR مع معالجة مسبقة وقراءة مناطق البطاقة المصرية -->
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<script>
-(function () {
-  function toEnglishDigits(str) {
-    return String(str || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-  }
-
-  function extractNationalID(rawText) {
-    const clean = toEnglishDigits(rawText).replace(/[^\d]/g, '');
-    const match = clean.match(/[23]\d{13}/);
-    return match ? match[0] : '';
-  }
-
-  function cleanArabicNameLines(lines) {
-    const blocked = [
-      'جمهورية', 'مصر', 'العربية', 'بطاقة', 'تحقيق', 'الشخصية',
-      'مركز', 'محافظة', 'قسم', 'شارع', 'قرية', 'عزبة', 'المنيا', 'ريده'
-    ];
-
-    const picked = [];
-    for (const raw of lines || []) {
-      const line = String(raw || '').replace(/[^\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
-      if (!line) continue;
-      if (blocked.some((b) => line.includes(b))) continue;
-
-      const words = line.split(' ').filter((w) => w.length >= 2);
-      // تجاهل السطور المشوّشة ذات الكلمات الطويلة جداً أو الكثيرة جداً
-      if (words.length < 1 || words.length > 4) continue;
-      if (words.some((w) => w.length > 12)) continue;
-
-      picked.push(words.join(' '));
-      if (picked.length === 2) break;
-    }
-
-    const joined = picked.join(' ').trim();
-    // تحقق بسيط من أن النص يشبه اسماً حقيقياً وليس رطانة
-    const arabicLetters = (joined.match(/[\u0600-\u06FF]/g) || []).length;
-    if (arabicLetters < 6 || joined.length > 60) return '';
-    return joined;
-  }
-
-  function findInputs() {
-    const nidInput =
-      document.querySelector('input[placeholder*="14"]') ||
-      document.querySelector('input[placeholder*="القومي"]') ||
-      document.querySelector('input[id*="national" i]') ||
-      document.querySelector('input[name*="national" i]');
-
-    const nameInput =
-      document.querySelector('input[placeholder*="الاسم"]') ||
-      document.querySelector('input[placeholder*="الرباعي"]') ||
-      document.querySelector('input[id*="name" i]') ||
-      document.querySelector('input[name*="name" i]');
-
-    return { nidInput, nameInput };
-  }
-
-  function showOcrStatus(input, text, color) {
-    if (!input || !input.parentElement) return;
-    let statusDiv = input.parentElement.querySelector('.ocr-status-note');
-    if (!statusDiv) {
-      statusDiv = document.createElement('div');
-      statusDiv.className = 'ocr-status-note';
-      statusDiv.style.cssText = 'font-size:12px;margin-top:4px;font-weight:600;';
-      input.parentElement.appendChild(statusDiv);
-    }
-    statusDiv.textContent = text;
-    statusDiv.style.color = color;
-  }
-
-  function loadImageFile(file) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        resolve(img);
-      };
-      img.onerror = (e) => {
-        URL.revokeObjectURL(url);
-        reject(e);
-      };
-      img.src = url;
-    });
-  }
-
-  // قص منطقة من البطاقة وتحسين التباين (0..1 نسب مئوية)
-  function cropEnhancedDataUrl(img, rx, ry, rw, rh, contrastBoost) {
-    const sw = img.naturalWidth || img.width;
-    const sh = img.naturalHeight || img.height;
-    const sx = Math.max(0, Math.floor(sw * rx));
-    const sy = Math.max(0, Math.floor(sh * ry));
-    const cw = Math.max(1, Math.floor(sw * rw));
-    const ch = Math.max(1, Math.floor(sh * rh));
-
-    const scale = Math.max(1, 1400 / cw);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(cw * scale);
-    canvas.height = Math.round(ch * scale);
-
-    const ctx = canvas.getContext('2d');
-    ctx.filter = `grayscale(100%) contrast(${contrastBoost || 180}%) brightness(105%)`;
-    ctx.drawImage(img, sx, sy, cw, ch, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/png');
-  }
-
-  async function processCardImage(file) {
-    const { nidInput, nameInput } = findInputs();
-    if (!file) return;
-
-    if (nidInput) showOcrStatus(nidInput, 'جاري قراءة الرقم القومي...', '#0f766e');
-    if (nameInput) showOcrStatus(nameInput, 'جاري قراءة الاسم...', '#0f766e');
-
-    let worker;
-    try {
-      const img = await loadImageFile(file);
-      worker = await Tesseract.createWorker('ara+eng');
-
-      // 1) قراءة الرقم القومي من الجزء السفلي (أرقام فقط)
-      await worker.setParameters({
-        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-        tessedit_char_whitelist: '0123456789٠١٢٣٤٥٦٧٨٩ '
-      });
-      const nidCrop = cropEnhancedDataUrl(img, 0.22, 0.66, 0.75, 0.25, 220);
-      const nidRes = await worker.recognize(nidCrop);
-      const nid = extractNationalID(nidRes.data.text);
-
-      if (nid && nidInput) {
-        nidInput.value = nid;
-        nidInput.dispatchEvent(new Event('input', { bubbles: true }));
-        nidInput.dispatchEvent(new Event('change', { bubbles: true }));
-        showOcrStatus(nidInput, `تم استخراج الرقم القومي: ${nid}`, '#15803d');
-      } else if (nidInput) {
-        showOcrStatus(nidInput, 'تعذر التقاط 14 رقماً بدقة، أدخله يدوياً.', '#b45309');
-      }
-
-      // 2) قراءة الاسم من الجزء الأيمن العلوي
-      await worker.setParameters({
-        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-        tessedit_char_whitelist: ''
-      });
-      const nameCrop = cropEnhancedDataUrl(img, 0.42, 0.30, 0.56, 0.36, 190);
-      const nameRes = await worker.recognize(nameCrop);
-      const lines = (nameRes.data.lines || []).map((l) => l.text);
-      const fullName = cleanArabicNameLines(lines);
-
-      if (fullName && nameInput) {
-        nameInput.value = fullName;
-        nameInput.dispatchEvent(new Event('input', { bubbles: true }));
-        nameInput.dispatchEvent(new Event('change', { bubbles: true }));
-        showOcrStatus(nameInput, `تم استخراج الاسم: ${fullName}`, '#15803d');
-      } else if (nameInput) {
-        showOcrStatus(nameInput, 'الاسم غير واضح بما يكفي، اكتبه يدوياً.', '#b45309');
-      }
-    } catch (err) {
-      console.error('OCR Error:', err);
-      if (nidInput) showOcrStatus(nidInput, 'تعذر القراءة التلقائية.', '#b91c1c');
-      if (nameInput) showOcrStatus(nameInput, 'تعذر القراءة التلقائية.', '#b91c1c');
-    } finally {
-      if (worker) await worker.terminate().catch(() => {});
-    }
-  }
-
-  document.addEventListener('change', (e) => {
-    const target = e.target;
-    if (target && target.matches('input[type="file"]') && target.files && target.files[0]) {
-      processCardImage(target.files[0]);
-    }
-  }, true);
-})();
-</script>
-
-
-</script>
-
 </body>
 </html>

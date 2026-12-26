@@ -1129,7 +1129,10 @@
         const banSummary = w.isBanned
           ? `${w.banReason || "غير محدد"} (${w.banDate || "-"})`
           : (w.unbanDate ? `سابقاً: ${w.banReason || "-"} (${w.banDate || "-"}) -> أُعيد: ${w.unbanReason || "-"} (${w.unbanDate})` : "-");
-        const cardLink = extractCardLink(w) || "-";
+        const cardLink =
+  extractCardLink(w) ||
+  (w.photoDataUrl ? "موجودة_داخل_التطبيق" : "-");
+
         return [
           incomplete ? "ناقص بيانات" : "مكتمل",
           w.serialNumber || "-",

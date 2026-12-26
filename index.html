@@ -1151,6 +1151,144 @@
   });
 })();
 </script>
+<!-- مكتبة Tesseract.js للتعرف الضوئي على النصوص (OCR) -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+(function () {
+  // تحويل الأرقام العربية والشرقية إلى أرقام إنجليزية
+  function toEnglishDigits(str) {
+    return String(str || '')
+      .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[٠١٢٣٤٥٦٧٨٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  }
+
+  // تنظيف النص واستخراج الرقم القومي (14 رقم يبدأ بـ 2 أو 3)
+  function extractNationalID(rawText) {
+    const clean = toEnglishDigits(rawText).replace(/[\s-]/g, '');
+    const match = clean.match(/[23]\d{13}/);
+    return match ? match[0] : '';
+  }
+
+  // استخراج الاسم المكون من سطرين (الحسيني + عامر رسمي حسن) وتجنب العنوان
+  function extractEgyptianName(lines) {
+    let nameLines = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+
+      // تجاهل ترويسة البطاقة
+      if (line.includes('جمهورية') || line.includes('بطاقة') || line.includes('تحقيق') || line.includes('الشخصية')) {
+        continue;
+      }
+      // تجاهل العنوان والقرى والمراكز والمحافظات
+      if (line.includes('مركز') || line.includes('قرية') || line.includes('ش ') || line.includes('شارع') || line.includes('محافظة') || line.includes('المنيا') || line.includes('ريده') || line.includes('عزبة') || line.includes('بلوك') || line.includes('قسم')) {
+        continue;
+      }
+      // تجاهل الأرقام والتواريخ والرقم القومي
+      if (/\d{4,}/.test(toEnglishDigits(line)) || line.includes('/') || line.match(/[23]\d{12,13}/)) {
+        continue;
+      }
+
+      // التحقق من أن السطر يحتوي على كلمات عربية فقط (الاسم)
+      const words = line.split(/\s+/).filter(w => /^[\u0600-\u06FF]+$/.test(w));
+      if (words.length > 0) {
+        nameLines.push(words.join(' '));
+      }
+
+      // نأخذ أول سطرين فقط (السطر الأول + السطر الثاني من الاسم)
+      if (nameLines.length === 2) {
+        break;
+      }
+    }
+
+    if (nameLines.length > 0) {
+      // دمج السطرين معاً (مثال: الحسيني + عامر رسمي حسن -> الحسيني عامر رسمي حسن)
+      return nameLines.join(' ');
+    }
+    return '';
+  }
+
+  // العثور على حقول الإدخال في الصفحة
+  function findInputs() {
+    const nidInput = document.querySelector('input[placeholder*="14"]') ||
+                     document.querySelector('input[placeholder*="القومي"]') ||
+                     document.querySelector('input[id*="national" i]') ||
+                     document.querySelector('input[name*="national" i]');
+
+    const nameInput = document.querySelector('input[placeholder*="الاسم"]') ||
+                      document.querySelector('input[placeholder*="الرباعي"]') ||
+                      document.querySelector('input[id*="name" i]') ||
+                      document.querySelector('input[name*="name" i]');
+
+    return { nidInput, nameInput };
+  }
+
+  // عرض حالة القراءة للمستخدم
+  function showOcrStatus(input, text, color) {
+    if (!input || !input.parentElement) return;
+    let statusDiv = input.parentElement.querySelector('.ocr-status-note');
+    if (!statusDiv) {
+      statusDiv = document.createElement('div');
+      statusDiv.className = 'ocr-status-note';
+      statusDiv.style.cssText = 'font-size:12px; margin-top:4px; font-weight:600;';
+      input.parentElement.appendChild(statusDiv);
+    }
+    statusDiv.textContent = text;
+    statusDiv.style.color = color;
+  }
+
+  async function processCardImage(file) {
+    const { nidInput, nameInput } = findInputs();
+    if (!file) return;
+
+    if (nidInput) showOcrStatus(nidInput, 'جاري قراءة الرقم القومي من البطاقة...', '#0f766e');
+    if (nameInput) showOcrStatus(nameInput, 'جاري قراءة الاسم...', '#0f766e');
+
+    try {
+      const { data } = await Tesseract.recognize(file, 'ara+eng', {
+        logger: () => {}
+      });
+
+      // 1. استخراج الرقم القومي
+      const nid = extractNationalID(data.text);
+      if (nid && nidInput) {
+        nidInput.value = nid;
+        nidInput.dispatchEvent(new Event('input', { bubbles: true }));
+        nidInput.dispatchEvent(new Event('change', { bubbles: true }));
+        showOcrStatus(nidInput, `تم التعرف تلقائياً: ${nid}`, '#15803d');
+      } else if (nidInput) {
+        showOcrStatus(nidInput, 'لم يتم التقاط الرقم القومي بوضوح، يرجى كتابته يدوياً.', '#b45309');
+      }
+
+      // 2. استخراج الاسم (السطر الأول + السطر الثاني)
+      const lines = data.lines.map(l => l.text);
+      const fullName = extractEgyptianName(lines);
+      if (fullName && nameInput) {
+        nameInput.value = fullName;
+        nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+        nameInput.dispatchEvent(new Event('change', { bubbles: true }));
+        showOcrStatus(nameInput, `تم التعرف تلقائياً: ${fullName}`, '#15803d');
+      } else if (nameInput) {
+        showOcrStatus(nameInput, 'لم يتم التقاط الاسم بالكامل، يرجى كتابته يدوياً.', '#b45309');
+      }
+
+    } catch (err) {
+      console.error('OCR Error:', err);
+      if (nidInput) showOcrStatus(nidInput, 'حدث خطأ أثناء قراءة البطاقة.', '#b91c1c');
+      if (nameInput) showOcrStatus(nameInput, 'حدث خطأ أثناء قراءة البطاقة.', '#b91c1c');
+    }
+  }
+
+  // الاستماع لرفع الصور (من الاستوديو أو الكاميرا)
+  document.addEventListener('change', (e) => {
+    const target = e.target;
+    if (target && target.matches('input[type="file"]') && target.files && target.files[0]) {
+      processCardImage(target.files[0]);
+    }
+  }, true);
+})();
+</script>
 
 </body>
 </html>

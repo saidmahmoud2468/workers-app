@@ -79,6 +79,8 @@
     button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.secondary { background: #374151; }
     button.danger { background: var(--danger); }
+    button.warn-btn { background: #7f1d1d; }
+    button.ok-btn { background: #15803d; }
     button.small { padding: 6px 10px; font-size: 12px; }
     .badge-warn {
       display: inline-block;
@@ -98,6 +100,30 @@
       border-radius: 999px;
       padding: 2px 8px;
       font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-ban {
+      display: inline-block;
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .tab-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tab-btn { background: #e5e7eb; color: #111827; padding: 8px 14px; border-radius: 8px; font-size: 13px; }
+    .tab-btn.active { background: #0f766e; color: #fff; }
+    .tab-btn.danger-tab.active { background: var(--danger); color: #fff; }
+    .ban-warning-box {
+      background: #fef2f2;
+      border: 1px solid #ef4444;
+      color: #991b1b;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 13px;
       font-weight: 700;
     }
     .photo-actions {
@@ -255,6 +281,7 @@
       <div class="card">
         <h2 id="formTitle">إضافة عامل جديد (أو حفظ صورة فقط للإكمال لاحقاً)</h2>
         <div id="formAlert" class="alert"></div>
+        <div id="blacklistAlertBox" class="ban-warning-box hidden"></div>
 
         <form id="workerForm">
           <div class="grid">
@@ -323,6 +350,18 @@
       </div>
 
       <div class="card">
+        <div class="tab-bar">
+          <button type="button" id="tabActiveBtn" class="tab-btn active">
+            القائمة النشطة (<span id="activeCountText">0</span>)
+          </button>
+          <button type="button" id="tabBannedBtn" class="tab-btn danger-tab">
+            ممنوع الدخول (<span id="bannedCountText">0</span>)
+          </button>
+          <button type="button" id="exportBannedCsvBtn" class="tab-btn">
+            تصدير CSV الممنوعين
+          </button>
+        </div>
+
         <div class="row" style="margin-bottom: 12px;">
           <h2 style="margin: 0;">
             القائمة (<span id="countText">0</span>) — ناقص بيانات: <span id="incompleteCountText">0</span>
@@ -411,8 +450,7 @@
       appId: "1:604307241532:web:b68bc5ec835f6666302139"
     };
 
-    // ضع رابط Google Apps Script Web App الخاص بك هنا
-const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57NdggZKgxJLOpeOPVg5pCrObw6mcg29vabfkHBNyBDTXuu3DqQB4ul1xsZYA/exec";
+    const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57NdggZKgxJLOpeOPVg5pCrObw6mcg29vabfkHBNyBDTXuu3DqQB4ul1xsZYA/exec";
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -434,6 +472,7 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
     let currentPhotoHash = "";
     let unsubscribeSnapshot = null;
     let onlyIncomplete = false;
+    let activeTab = "active";
     const deletingIds = new Set();
 
     let zoomScale = 1;
@@ -553,6 +592,10 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
       return (val || "").trim().toUpperCase();
     }
 
+    function normalizeDigits(val) {
+      return String(val || "").replace(/\D+/g, "").trim();
+    }
+
     function isRecordIncomplete(w) {
       return !(
         normalizeCode(w.workerCode) &&
@@ -561,6 +604,45 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
         (w.nationalId || "").trim()
       );
     }
+
+    function checkBlacklistWarning() {
+      const box = el("blacklistAlertBox");
+      if (!box) return;
+      const nid = normalizeDigits(el("nationalId")?.value);
+      const code = normalizeCode(el("workerCode")?.value);
+
+      const match = workers.find((w) => {
+        if (!w.isBanned) return false;
+        const sameNid = nid && normalizeDigits(w.nationalId) === nid;
+        const sameCode = code && normalizeCode(w.workerCode) === code;
+        return sameNid || sameCode;
+      });
+
+      if (match) {
+        box.textContent = `تحذير: هذا الشخص ممنوع من الدخول (${match.name || "بدون اسم"}) — السبب: ${match.banReason || "غير محدد"} بتاريخ ${match.banDate || "-"}`;
+        box.classList.remove("hidden");
+      } else {
+        box.textContent = "";
+        box.classList.add("hidden");
+      }
+    }
+
+    el("nationalId").addEventListener("input", checkBlacklistWarning);
+    el("workerCode").addEventListener("input", checkBlacklistWarning);
+
+    el("tabActiveBtn").addEventListener("click", () => {
+      activeTab = "active";
+      el("tabActiveBtn").classList.add("active");
+      el("tabBannedBtn").classList.remove("active");
+      renderTable();
+    });
+
+    el("tabBannedBtn").addEventListener("click", () => {
+      activeTab = "banned";
+      el("tabBannedBtn").classList.add("active");
+      el("tabActiveBtn").classList.remove("active");
+      renderTable();
+    });
 
     function syncDepartmentOptions() {
       const registeredDepts = workers
@@ -686,6 +768,7 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
       el("workerForm").reset();
       el("clearPhotoBtn").click();
       hideAlert("formAlert");
+      checkBlacklistWarning();
     }
 
     el("cancelEditBtn").addEventListener("click", resetForm);
@@ -763,6 +846,7 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
         } else {
           await addDoc(workersCol, {
             ...record,
+            isBanned: false,
             needsCompletion: incomplete,
             createdAt: serverTimestamp(),
             createdBy: auth.currentUser?.email || ""
@@ -783,7 +867,50 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
       }
     });
 
-    // آلية الحذف الآمن: تمنع التكرار، تعطل الزر، تحذف من Firestore، وتصفّر النموذج إذا كان قيد التعديل
+    async function banWorker(workerId) {
+      const w = workers.find((item) => item.id === workerId);
+      if (!w) return;
+      const reason = prompt("سبب منع الدخول (مثال: سرقة / مشاجرة / مخالفة جسيمة):", "مشاجرة");
+      if (reason === null) return;
+      const banReason = reason.trim() || "نهاية عمل - مخالفة";
+      const banDate = new Date().toISOString().slice(0, 10);
+
+      await updateDoc(doc(db, "workers", workerId), {
+        isBanned: true,
+        banReason,
+        banDate,
+        updatedAt: serverTimestamp()
+      });
+      showAlert("formAlert", `تم نقل (${w.name || w.workerCode || "العامل"}) إلى قائمة ممنوع الدخول.`, "success");
+    }
+
+    async function reactivateWorker(workerId) {
+      const w = workers.find((item) => item.id === workerId);
+      if (!w) return;
+
+      if (/سرقة/i.test(String(w.banReason || ""))) {
+        const ok = confirm(`تنبيه: سبب المنع السابق هو "${w.banReason}". هل أنت متأكد من إعادة التفعيل؟`);
+        if (!ok) return;
+      }
+
+      const unbanReason = prompt("سبب إعادة التفعيل (مثال: قرار إدارة / انتهاء تحقيق):", "قرار إدارة");
+      if (unbanReason === null) return;
+
+      const unbanDate = new Date().toISOString().slice(0, 10);
+      const cleanReason = unbanReason.trim() || "قرار إدارة";
+      const oldNotes = String(w.notes || "").trim();
+      const historyTag = `[ممنوع: ${w.banReason || "-"} (${w.banDate || "-"}) | أُعيد: ${cleanReason} (${unbanDate})]`;
+
+      await updateDoc(doc(db, "workers", workerId), {
+        isBanned: false,
+        unbanReason: cleanReason,
+        unbanDate,
+        notes: oldNotes ? `${oldNotes} ${historyTag}` : historyTag,
+        updatedAt: serverTimestamp()
+      });
+      showAlert("formAlert", `تمت إعادة تفعيل (${w.name || w.workerCode || "العامل"}) وحفظ السجل التاريخي.`, "success");
+    }
+
     async function safeDeleteWorker(workerId, buttonEl) {
       const id = String(workerId || "").trim();
       if (!id || deletingIds.has(id)) return;
@@ -818,6 +945,8 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
     function renderTable() {
       const incompleteTotal = workers.filter(isRecordIncomplete).length;
       el("incompleteCountText").textContent = incompleteTotal;
+      el("activeCountText").textContent = workers.filter((w) => !w.isBanned).length;
+      el("bannedCountText").textContent = workers.filter((w) => Boolean(w.isBanned)).length;
 
       const q = (el("searchInput").value || "").trim().toLowerCase();
       const selectedDept = el("deptFilter").value;
@@ -825,12 +954,14 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
       const sortMode = el("codeSort").value;
 
       let filtered = workers.filter((w) => {
+        if (activeTab === "banned" && !w.isBanned) return false;
+        if (activeTab === "active" && w.isBanned) return false;
         if (onlyIncomplete && !isRecordIncomplete(w)) return false;
         if (selectedDept && (w.department || "").trim() !== selectedDept) return false;
         if (selectedShift && (w.shift || "").trim() !== selectedShift) return false;
 
         const hay = [
-          w.serialNumber, w.workerCode, w.department, w.shift, w.name, w.nationalId
+          w.serialNumber, w.workerCode, w.department, w.shift, w.name, w.nationalId, w.banReason
         ].map((v) => (v || "").toLowerCase()).join(" ");
         return !q || hay.includes(q);
       });
@@ -853,14 +984,28 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
 
       filtered.forEach((w, idx) => {
         const incomplete = isRecordIncomplete(w);
-        const statusHtml = incomplete
+        let statusHtml = incomplete
           ? `<span class="badge-warn">ناقص بيانات</span>`
           : `<span class="badge-ok">مكتمل</span>`;
+
+        if (w.isBanned) {
+          statusHtml = `<span class="badge-ban">ممنوع دخول</span>`;
+        } else if (w.unbanDate) {
+          statusHtml = `${statusHtml} <span class="badge-warn">معاد تفعيله</span>`;
+        }
 
         const tr = document.createElement("tr");
         const imgHtml = w.photoDataUrl
           ? `<img src="${w.photoDataUrl}" alt="بطاقة" data-id="${w.id}" title="اضغط للتكبير" />`
           : "-";
+
+        const noteText = w.isBanned
+          ? `سبب المنع: ${w.banReason || "-"} (${w.banDate || "-"}) ${w.notes ? "| " + w.notes : ""}`
+          : (w.notes || "-");
+
+        const actionBtnHtml = w.isBanned
+          ? `<button type="button" class="small ok-btn unban-btn" data-id="${w.id}">إعادة تفعيل</button>`
+          : `<button type="button" class="small warn-btn ban-btn" data-id="${w.id}">منع دخول</button>`;
 
         tr.innerHTML = `
           <td>${idx + 1}</td>
@@ -873,9 +1018,10 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
           <td>${w.nationalId || "-"}</td>
           <td>${w.phone || "-"}</td>
           <td>${imgHtml}</td>
-          <td>${w.notes || "-"}</td>
+          <td>${noteText}</td>
           <td>
             <button type="button" class="small secondary edit-btn" data-id="${w.id}">${incomplete ? "إكمال" : "تعديل"}</button>
+            ${actionBtnHtml}
             <button type="button" class="small danger del-btn" data-id="${w.id}">حذف</button>
           </td>
         `;
@@ -911,13 +1057,24 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
           if (currentPhotoDataUrl) {
             el("photoPreview").src = currentPhotoDataUrl;
             el("photoPreview").classList.remove("hidden");
-            el("photoStatus").textContent = "صورة محفوظة مسبقاً (اضغط عليها للتكبير)";
+            el("photoStatus").textContent = "صورة محفوظة مسبقاً — اضغط للتكبير";
             el("photoHashText").textContent = currentPhotoHash ? `SHA-256: ${currentPhotoHash}` : "";
           } else {
-            el("clearPhotoBtn").click();
+            el("photoPreview").src = "";
+            el("photoPreview").classList.add("hidden");
+            el("photoStatus").textContent = "لم يتم اختيار صورة بعد";
+            el("photoHashText").textContent = "";
           }
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          checkBlacklistWarning();
         });
+      });
+
+      tbody.querySelectorAll(".ban-btn").forEach((btn) => {
+        btn.addEventListener("click", () => banWorker(btn.dataset.id));
+      });
+
+      tbody.querySelectorAll(".unban-btn").forEach((btn) => {
+        btn.addEventListener("click", () => reactivateWorker(btn.dataset.id));
       });
 
       tbody.querySelectorAll(".del-btn").forEach((btn) => {
@@ -925,78 +1082,111 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
       });
     }
 
-    function buildCsv() {
-      const headers = ["الحالة", "رقم التسلسل", "كود العامل", "القسم", "الوردية", "الاسم", "الرقم القومي", "الهاتف", "ملاحظات"];
-      const rows = workers.map((w) => [
-        isRecordIncomplete(w) ? "ناقص بيانات" : "مكتمل",
-        w.serialNumber || "",
-        w.workerCode || "",
-        w.department || "",
-        w.shift || "",
-        w.name || "",
-        w.nationalId ? `'${w.nationalId}` : "",
-        w.phone || "",
-        w.notes || ""
-      ]);
-      const csv = [headers, ...rows]
-        .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-        .join("\n");
-      return "\uFEFF" + csv;
+    function buildWorkersCsv(list, includeBom = true) {
+      const headers = [
+        "الحالة",
+        "رقم التسلسل",
+        "كود العامل",
+        "القسم",
+        "الوردية",
+        "الاسم",
+        "الرقم القومي",
+        "الهاتف",
+        "ملاحظات",
+        "حالة_الدخول",
+        "سبب_المنع_والإعادة"
+      ];
+
+      const rows = list.map((w) => {
+        const incomplete = isRecordIncomplete(w);
+        let entryStatus = "نشط";
+        let banSummary = "-";
+
+        if (w.isBanned) {
+          entryStatus = "ممنوع_دخول";
+          banSummary = `${w.banReason || "غير محدد"} (${w.banDate || "-"})`;
+        } else if (w.unbanDate) {
+          entryStatus = "معاد_تفعيله";
+          banSummary = `سابقاً: ${w.banReason || "-"} (${w.banDate || "-"}) -> أُعيد: ${w.unbanReason || "-"} (${w.unbanDate})`;
+        }
+
+        return [
+          incomplete ? "ناقص بيانات" : "مكتمل",
+          w.serialNumber || "-",
+          w.workerCode || "-",
+          w.department || "-",
+          w.shift || "-",
+          w.name || "",
+          w.nationalId || "",
+          w.phone || "-",
+          w.notes || "",
+          entryStatus,
+          banSummary
+        ];
+      });
+
+      const escapeCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csv = [headers, ...rows].map((r) => r.map(escapeCsv).join(",")).join("\n");
+      return (includeBom ? "\uFEFF" : "") + csv;
     }
 
-    el("exportCsvBtn").addEventListener("click", () => {
-      const blob = new Blob([buildCsv()], { type: "text/csv;charset=utf-8;" });
+    function downloadCsvFile(filename, csvText) {
+      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `workers_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
+    }
+
+    el("exportCsvBtn").addEventListener("click", () => {
+      downloadCsvFile(`العمالة_${new Date().toISOString().slice(0, 10)}.csv`, buildWorkersCsv(workers, true));
     });
 
-    el("syncDriveBtn").addEventListener("click", async () => {
-      if (!DRIVE_WEB_APP_URL) {
-        el("syncMsg").textContent = "ضع رابط Google Apps Script في DRIVE_WEB_APP_URL أولاً.";
-        return;
-      }
+    el("exportBannedCsvBtn").addEventListener("click", () => {
+      const banned = workers.filter((w) => Boolean(w.isBanned));
+      downloadCsvFile(`ممنوع_الدخول_${new Date().toISOString().slice(0, 10)}.csv`, buildWorkersCsv(banned, true));
+    });
+
+    async function syncWithGoogleDrive() {
       const btn = el("syncDriveBtn");
+      const msg = el("syncMsg");
+      if (!DRIVE_WEB_APP_URL) return;
+
       btn.disabled = true;
-      el("syncMsg").textContent = "جاري المزامنة...";
+      if (msg) msg.textContent = "جاري المزامنة مع Google Drive...";
+
       try {
-        await fetch(DRIVE_WEB_APP_URL, {
-          method: "POST",
-          mode: "no-cors",
-          body: JSON.stringify({ type: "backup_data", format: "csv", content: buildCsv() })
-        });
-        await fetch(DRIVE_WEB_APP_URL, {
-          method: "POST",
-          mode: "no-cors",
-          body: JSON.stringify({
-            type: "backup_data",
-            format: "json",
-            content: JSON.stringify(workers.map(({ photoDataUrl, ...rest }) => rest), null, 2)
+        const csvContent = buildWorkersCsv(workers, false);
+        const jsonContent = JSON.stringify(workers, null, 2);
+
+        await Promise.all([
+          fetch(DRIVE_WEB_APP_URL, {
+            method: "POST",
+            mode: "no-cors",
+            body: JSON.stringify({ type: "backup_data", format: "csv", content: csvContent })
+          }),
+          fetch(DRIVE_WEB_APP_URL, {
+            method: "POST",
+            mode: "no-cors",
+            body: JSON.stringify({ type: "backup_data", format: "json", content: jsonContent })
           })
-        });
-        for (const w of workers) {
-          if (w.photoDataUrl) {
-            await fetch(DRIVE_WEB_APP_URL, {
-              method: "POST",
-              mode: "no-cors",
-              body: JSON.stringify({
-                type: "upload_image",
-                fileName: `card_${w.workerCode || w.id}.jpg`,
-                mimeType: "image/jpeg",
-                imageBase64: w.photoDataUrl
-              })
-            });
-          }
-        }
-        el("syncMsg").textContent = "تمت المزامنة مع Google Drive.";
+        ]);
+
+        if (msg) msg.textContent = "تمت المزامنة مع Google Drive.";
       } catch (err) {
-        el("syncMsg").textContent = `خطأ في المزامنة: ${err.message}`;
+        if (msg) msg.textContent = `تعذرت المزامنة: ${err.message}`;
       } finally {
         btn.disabled = false;
       }
+    }
+
+    el("syncDriveBtn").addEventListener("click", syncWithGoogleDrive);
+
+    ["searchInput", "deptFilter", "shiftFilter", "codeSort"].forEach((id) => {
+      el(id).addEventListener("input", renderTable);
+      el(id).addEventListener("change", renderTable);
     });
 
     el("toggleIncompleteBtn").addEventListener("click", () => {
@@ -1004,15 +1194,13 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
       el("toggleIncompleteBtn").textContent = onlyIncomplete ? "عرض الكل" : "عرض الناقص فقط";
       renderTable();
     });
-    ["deptFilter", "shiftFilter", "codeSort"].forEach((id) => el(id).addEventListener("change", renderTable));
-    el("searchInput").addEventListener("input", renderTable);
 
     el("loginBtn").addEventListener("click", async () => {
       hideAlert("authAlert");
       try {
         await signInWithEmailAndPassword(auth, el("emailInput").value.trim(), el("passwordInput").value);
       } catch (err) {
-        showAlert("authAlert", err.message);
+        showAlert("authAlert", `فشل الدخول: ${err.message}`);
       }
     });
 
@@ -1021,33 +1209,36 @@ const DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx6s9P-C57Ndg
       try {
         await createUserWithEmailAndPassword(auth, el("emailInput").value.trim(), el("passwordInput").value);
       } catch (err) {
-        showAlert("authAlert", err.message);
+        showAlert("authAlert", `فشل إنشاء الحساب: ${err.message}`);
       }
     });
 
-    el("logoutBtn").addEventListener("click", () => signOut(auth));
+    el("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+    });
 
     onAuthStateChanged(auth, (user) => {
       if (unsubscribeSnapshot) {
         unsubscribeSnapshot();
         unsubscribeSnapshot = null;
       }
-      if (!user) {
-        workers = [];
+      if (user) {
+        el("authSection").classList.add("hidden");
+        el("appSection").classList.remove("hidden");
+        el("userInfo").textContent = `مسجل الدخول: ${user.email || ""}`;
+
+        const q = query(workersCol, orderBy("createdAt", "desc"));
+        unsubscribeSnapshot = onSnapshot(q, (snap) => {
+          workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          syncDepartmentOptions();
+          renderTable();
+          checkBlacklistWarning();
+        });
+      } else {
         el("appSection").classList.add("hidden");
         el("authSection").classList.remove("hidden");
-        return;
+        workers = [];
       }
-      el("authSection").classList.add("hidden");
-      el("appSection").classList.remove("hidden");
-      el("userInfo").textContent = `مسجل الدخول: ${user.email}`;
-
-      const q = query(workersCol, orderBy("createdAt", "desc"));
-      unsubscribeSnapshot = onSnapshot(q, (snap) => {
-        workers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        syncDepartmentOptions();
-        renderTable();
-      });
     });
   </script>
 </body>

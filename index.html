@@ -1061,7 +1061,8 @@ return prefix + [headerLine, ...bodyLines].join('\n');
         img.addEventListener("click", () => {
           const w = workers.find((item) => item.id === img.dataset.id);
           if (!w || !w.photoDataUrl) return;
-         openImageModal(w.photoDataUrl, `بطاقة ${w.workerCode || "بدون كود"} - ${w.name || "مسودة"}`);
+         openImageModal(w.photoDataUrl, "بطاقة " + (w.workerCode || "بدون كود") + " - " + (w.name || "مسودة"));
+
 
 
         });
